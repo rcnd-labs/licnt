@@ -1,0 +1,5 @@
+# 비밀값이 없는 기본 설정. 비밀값과 환경마다 다른 값은 환경변수로 준다. (.env.example)
+# stage, shutdown_timeout 처럼 apps 의 공통 flag 에 대응하는 키는 여기에 두어도 적용되지 않는다.
+app_id: licnt-local
+server:
+  port: 8080

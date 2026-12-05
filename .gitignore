@@ -1,0 +1,30 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+
+# Test and coverage
+*.test
+*.out
+coverage.*
+*.coverprofile
+profile.cov
+
+# Go workspace file (rcnd/ 루트 go.work 는 로컬 설정)
+go.work
+go.work.sum
+
+# env / token (시크릿)
+.env
+.token
+
+# apps 기본 로그 경로
+logs/
+
+# Editor/IDE, OS
+# .idea/
+# .vscode/
+.DS_Store
