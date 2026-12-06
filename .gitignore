@@ -28,3 +28,6 @@ logs/
 # .idea/
 # .vscode/
 .DS_Store
+
+# 로컬 시험용 복제본 (README)
+.replica/
