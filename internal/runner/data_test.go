@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 // dataConf 는 임시 디렉터리의 파일 복제본을 쓰는 설정이다. 같은 replicaDir 를 가리키면 같은 복제본이다.
 func dataConf(t *testing.T, replicaDir string) *config.ConfigVo {
 	t.Helper()
-	return &config.ConfigVo{
+	conf := &config.ConfigVo{
 		StorePath:           filepath.Join(t.TempDir(), "db", "licnt.db"),
 		ReplicaURL:          "file://" + replicaDir,
 		ReplicaShutdownSync: 2 * time.Second,
@@ -30,7 +31,12 @@ func dataConf(t *testing.T, replicaDir string) *config.ConfigVo {
 		CollectMaxBodyBytes: 4096,
 		TestSiteCode:        "t",
 	}
+	// 인스턴스마다 달라야 한다. 실제 실행에서는 apps 가 만들어 준 값이 들어온다.
+	conf.InstanceID = fmt.Sprintf("test-%d", testInstanceSeq.Add(1))
+	return conf
 }
+
+var testInstanceSeq atomic.Int64
 
 func startData(t *testing.T, conf *config.ConfigVo) (*Runner, string) {
 	t.Helper()
@@ -173,5 +179,13 @@ func TestHealthReflectsRepository(t *testing.T) {
 	_, url := startData(t, dataConf(t, t.TempDir()))
 	if status, body, err := get(url + "/health/check"); err != nil || status != http.StatusOK {
 		t.Fatalf("status=%d body=%s err=%v", status, body, err)
+	}
+}
+
+func TestReplicaRequiresInstanceID(t *testing.T) {
+	conf := dataConf(t, t.TempDir())
+	conf.InstanceID = ""
+	if _, _, err := newReplica(conf); err == nil {
+		t.Fatal("인스턴스 ID 가 비어 있는데 오류가 나지 않았다")
 	}
 }

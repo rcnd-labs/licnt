@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"strconv"
 	"time"
 
@@ -90,21 +89,19 @@ func newReplica(conf *config.ConfigVo) (replica.Replicator, replica.Lease, error
 		logs.Warn("replica url is empty, data is not replicated")
 		return noop.Replicator{}, noop.Lease{}, nil
 	}
+	// 작성 권한 보유자는 apps 가 만든 인스턴스 ID 로 구분한다. 로그의 instance_id 와 같은 값이라 로그와 연결된다.
+	if conf.InstanceID == "" {
+		return nil, nil, errors.New("instance id is empty")
+	}
 	rep, err := litestream.New(litestream.Options{URL: conf.ReplicaURL, ShutdownSyncTimeout: conf.ReplicaShutdownSync})
 	if err != nil {
 		return nil, nil, err
 	}
-	lease, err := litestream.NewLease(conf.ReplicaURL, instanceID(), conf.LeaseTTL, nil)
+	lease, err := litestream.NewLease(conf.ReplicaURL, conf.InstanceID, conf.LeaseTTL, nil)
 	if err != nil {
 		return nil, nil, err
 	}
 	return rep, lease, nil
-}
-
-// instanceID 는 작성 권한을 가진 인스턴스를 구분하는 값이다. 시작할 때마다 다르다.
-func instanceID() string {
-	host, _ := os.Hostname()
-	return fmt.Sprintf("%s-%d-%d", host, os.Getpid(), time.Now().UnixNano())
 }
 
 // ensureTestSite 는 시험 사이트 코드가 설정돼 있고 운영이 아니면 그 사이트를 만든다. 이미 있으면 건드리지 않는다.
