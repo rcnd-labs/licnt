@@ -19,6 +19,19 @@ func Options() []apps.AppOption {
 		// 파일시스템이 메모리인 환경을 기본으로 하므로 파일 로그를 쓰지 않는다.
 		apps.WithCustFlag(apps.FlagTypeString, "logBasePath", "", "log base path (empty: no log file)", "log_base_path"),
 		apps.WithCustEnv(config.KeyServerPort, "PORT", "HTTP listen port"),
+		// 점이 있는 설정 키는 환경변수 이름으로 바로 읽히지 않으므로 하나씩 연결한다.
+		apps.WithCustEnv(config.KeyStorePath, "STORE_PATH", "local db file path"),
+		apps.WithCustEnv(config.KeyReplicaURL, "REPLICA_URL", "replica location (gs://bucket/path or file path)"),
+		apps.WithCustEnv(config.KeyReplicaShutdownSync, "REPLICA_SHUTDOWN_SYNC_TIMEOUT", "final replica sync time at shutdown (duration)"),
+		apps.WithCustEnv(config.KeyLeaseTTL, "LEASE_TTL", "writer lease ttl (duration)"),
+		apps.WithCustEnv(config.KeyHitFlushInterval, "HIT_FLUSH_INTERVAL", "hit flush interval (duration)"),
+		apps.WithCustEnv(config.KeyHitFlushMaxHits, "HIT_FLUSH_MAX_HITS", "hits buffered before an early flush"),
+		apps.WithCustEnv(config.KeyHitBufferMaxHits, "HIT_BUFFER_MAX_HITS", "max buffered hits while flush keeps failing"),
+		apps.WithCustEnv(config.KeyHitFlushTimeout, "HIT_FLUSH_TIMEOUT", "one flush deadline (duration)"),
+		apps.WithCustEnv(config.KeyCollectMaxBodyBytes, "COLLECT_MAX_BODY_BYTES", "max request body of the collect api"),
+		apps.WithCustEnv(config.KeyTestSiteCode, "TEST_SITE_CODE", "create a test site with this code (not in prod)"),
+		apps.WithCustEnv(config.KeyTestSiteName, "TEST_SITE_NAME", "test site name"),
+		apps.WithCustEnv(config.KeyTestSiteDomain, "TEST_SITE_DOMAIN", "test site domain"),
 		apps.WithLoggerInitializer(apps.DefaultLoggerInitializer()),
 	}
 }

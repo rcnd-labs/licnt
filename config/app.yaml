@@ -3,3 +3,22 @@
 app_id: licnt-local
 server:
   port: 8080
+store:
+  # 로컬 DB 파일. 복제본이 원본이고 이 파일은 복원한 사본이다. (Cloud Run 은 파일시스템이 메모리라서 DB 크기가 메모리를 쓴다)
+  path: /tmp/licnt/licnt.db
+replica:
+  # 복제본 위치. gs://bucket/path 또는 파일 경로. 비우면 복제하지 않는다. (stage=prod 에서는 필수)
+  url: ""
+  shutdown_sync_timeout: 3s # 종료할 때 마지막 복제를 다시 시도하는 시간. 종료 마감(8s) 안이어야 한다
+lease:
+  ttl: 30s # 작성 권한 유효 시간. 갱신 방식과 함께 M3 에서 다시 정한다
+hit:
+  flush_interval: 60s # 마지막 플러시 시도 뒤 이 시간이 지나면 다음 수집 요청이 플러시한다
+  flush_max_hits: 1000 # 버퍼가 이 건수에 닿으면 간격 전에도 플러시한다
+  buffer_max_hits: 10000 # 플러시에 실패해 쌓일 수 있는 상한. 넘으면 새 히트를 버린다
+  flush_timeout: 10s
+collect:
+  max_body_bytes: 4096
+# 아래 코드로 시험 사이트를 시작할 때 만든다. stage=prod 에서는 만들지 않는다.
+test_site:
+  code: ""
