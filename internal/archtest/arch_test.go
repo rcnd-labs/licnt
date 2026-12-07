@@ -25,6 +25,8 @@ func TestCheckFindsViolations(t *testing.T) {
 	}{
 		{"service 의 net/http", "internal/service/hit/a.go",
 			`package hit; import _ "net/http"`, "net/http"},
+		{"service 의 echo", "internal/service/hit/a.go",
+			`package hit; import _ "github.com/labstack/echo/v5"`, "internal/server"},
 		{"service 의 구현 import", "internal/service/stats/a.go",
 			`package stats; import _ "` + internal + `repository/store/sqlite"`, "import 할 수 없습니다"},
 		{"repository 의 구현 import", "internal/repository/a.go",
@@ -33,6 +35,10 @@ func TestCheckFindsViolations(t *testing.T) {
 			`package server; import _ "` + internal + `repository"`, "import 할 수 없습니다"},
 		{"server 의 config import", "internal/server/a.go",
 			`package server; import _ "` + internal + `base/config"`, "import 할 수 없습니다"},
+		{"handlers 의 server import", "internal/server/handlers/a.go",
+			`package handlers; import _ "` + internal + `server"`, "import 할 수 없습니다"},
+		{"handlers 의 repository import", "internal/server/handlers/a.go",
+			`package handlers; import _ "` + internal + `repository"`, "import 할 수 없습니다"},
 		{"runner 를 import", "internal/server/a.go",
 			`package server; import _ "` + internal + `runner"`, "import 할 수 없습니다"},
 		{"cmd 의 구현 import", "cmd/licnt/a.go",
@@ -43,6 +49,10 @@ func TestCheckFindsViolations(t *testing.T) {
 			`package admin; import _ "` + commonPath + `apps"`, "만 쓸 수 있습니다"},
 		{"time.Now", "internal/service/hit/a.go",
 			`package hit; import "time"; var _ = time.Now`, "base/clock"},
+		{"server 의 time.Now", "internal/server/a.go",
+			`package server; import "time"; var _ = time.Now`, "base/clock"},
+		{"handlers 의 time.Now", "internal/server/handlers/a.go",
+			`package handlers; import "time"; var _ = time.Now`, "base/clock"},
 		{"store.Store", "internal/service/admin/a.go",
 			`package admin; import "` + internal + `repository/store"; var _ store.Store`, "store.Store"},
 		{"표에 없는 패키지", "internal/util/a.go",
@@ -72,9 +82,11 @@ func TestCheckFindsViolations(t *testing.T) {
 func TestCheckAcceptsAllowedImports(t *testing.T) {
 	const internal = modulePath + "/internal/"
 	for file, source := range map[string]string{
-		"internal/service/stats/a.go": `package stats; import "` + internal + `repository/store"; var _ store.Reader`,
-		"internal/runner/a.go":        `package runner; import _ "` + internal + `repository/store/sqlite"`,
-		"cmd/licnt-tool/a.go":         `package main; import _ "` + internal + `repository/replica/litestream"`,
+		"internal/service/stats/a.go":   `package stats; import "` + internal + `repository/store"; var _ store.Reader`,
+		"internal/runner/a.go":          `package runner; import _ "` + internal + `repository/store/sqlite"`,
+		"cmd/licnt-tool/a.go":           `package main; import _ "` + internal + `repository/replica/litestream"`,
+		"internal/server/a.go":          `package server; import _ "` + internal + `server/handlers"`,
+		"internal/server/handlers/a.go": `package handlers; import _ "github.com/labstack/echo/v5"; import _ "` + internal + `service/hit"`,
 	} {
 		root := t.TempDir()
 		p := filepath.Join(root, filepath.FromSlash(file))
