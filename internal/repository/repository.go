@@ -224,6 +224,7 @@ func (r *Repository) Write(ctx context.Context, fn func(ctx context.Context, tx 
 	// 권한이 남은 시간 안에 복제를 끝낸다. (넘기면 다른 인스턴스가 이어받아 쓸 수 있다)
 	syncCtx, cancel := context.WithTimeout(ctx, max(r.deps.Lease.Remaining(), time.Millisecond))
 	defer cancel()
+	syncFrom := r.deps.Clock.Now()
 	if err := r.deps.Replica.Sync(syncCtx); err != nil {
 		r.setReplication(false, err)
 		logs.ErrorContext(ctx, "replication failed", LogKeyError, err.Error())
@@ -231,6 +232,7 @@ func (r *Repository) Write(ctx context.Context, fn func(ctx context.Context, tx 
 	}
 	r.dirty = false
 	r.setReplication(true, nil)
+	logs.InfoContext(ctx, "replica synced", LogKeyMillis, r.deps.Clock.Now().Sub(syncFrom).Milliseconds())
 
 	mctx, mcancel := context.WithTimeout(context.WithoutCancel(ctx), maintainTimeout)
 	defer mcancel()
