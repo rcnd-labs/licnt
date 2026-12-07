@@ -25,16 +25,17 @@ func New(d Deps) http.Handler {
 	if d.Clock == nil {
 		d.Clock = clock.System()
 	}
-	h := handlers.New(handlers.Deps{Collector: d.Collector, Health: d.Health, MaxBodyBytes: d.MaxBodyBytes})
+	collect := handlers.NewCollect(d.Collector, d.MaxBodyBytes)
+	health := handlers.NewHealth(d.Health)
 
 	e := echo.New()
 	e.Logger = slog.New(slog.DiscardHandler) // 로그는 rcnd-common 의 logs 로 남긴다
 	e.HTTPErrorHandler = handlers.HandleError
 	e.Pre(observe(d.Clock)) // 라우팅 전에 실행하므로 없는 경로(404)와 허용하지 않는 메서드(405)도 포함한다
 
-	e.GET("/health/check", h.CheckHealth)
-	e.GET("/count", h.CountHit)
-	e.POST("/count", h.CountHit)
-	e.OPTIONS("/count", h.CountPreflight)
+	e.GET("/health/check", health.CheckHealth)
+	e.GET("/count", collect.CountHit)
+	e.POST("/count", collect.CountHit)
+	e.OPTIONS("/count", collect.CountPreflight)
 	return e
 }
