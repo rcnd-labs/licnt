@@ -29,7 +29,7 @@ func New(d Deps) http.Handler {
 
 	e := echo.New()
 	e.Logger = slog.New(slog.DiscardHandler) // 로그는 rcnd-common 의 logs 로 남긴다
-	e.HTTPErrorHandler = handleError
+	e.HTTPErrorHandler = handlers.HandleError
 	e.Pre(observe(d.Clock)) // 라우팅 전에 실행하므로 없는 경로(404)와 허용하지 않는 메서드(405)도 포함한다
 
 	e.GET("/health/check", h.CheckHealth)
