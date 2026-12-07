@@ -75,7 +75,7 @@ func TestUnroutedRequests(t *testing.T) {
 		{http.MethodHead, "/count?site_code=abc&path=/a", http.StatusMethodNotAllowed},
 	} {
 		rec := serve(h, tc.method, tc.path, "")
-		if rec.Code != tc.want || rec.Body.Len() != 0 || len(rec.Header().Get("X-Request-ID")) != 16 {
+		if rec.Code != tc.want || rec.Body.Len() != 0 || len(rec.Header().Get("X-Request-ID")) != 36 {
 			t.Errorf("%s %s: status=%d body=%q id=%q", tc.method, tc.path, rec.Code, rec.Body, rec.Header().Get("X-Request-ID"))
 		}
 	}
@@ -84,10 +84,16 @@ func TestUnroutedRequests(t *testing.T) {
 	}
 }
 
+// 요청 ID 는 ctxs 가 만든 값(UUID)이며 요청마다 다르다. 방문자가 보낸 헤더는 쓰지 않는다.
 func TestRequestIDHeader(t *testing.T) {
-	rec := serve(New(Deps{}), http.MethodGet, "/health/check", "")
-	if len(rec.Header().Get("X-Request-ID")) != 16 {
-		t.Fatalf("X-Request-ID = %q", rec.Header().Get("X-Request-ID"))
+	h := New(Deps{})
+	a := serve(h, http.MethodGet, "/health/check", "").Header().Get("X-Request-ID")
+	b := serve(h, http.MethodGet, "/health/check", "").Header().Get("X-Request-ID")
+	if len(a) != 36 || len(b) != 36 || a == b {
+		t.Fatalf("X-Request-ID = %q, %q", a, b)
+	}
+	if got := serve(h, http.MethodGet, "/health/check", "", "X-Request-ID", "from-client").Header().Get("X-Request-ID"); got == "from-client" {
+		t.Fatal("방문자가 보낸 요청 ID 를 그대로 썼다")
 	}
 }
 

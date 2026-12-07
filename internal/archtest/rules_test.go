@@ -25,8 +25,10 @@ func with(more ...string) []string { return append(slices.Clone(shared), more...
 // allowed 는 internal 의 패키지마다 import 할 수 있는 internal 패키지이다. runner 는 제한이 없다.
 // 패키지를 만들면 여기에 더한다. 표에 없는 패키지는 위반으로 본다.
 var allowed = map[string][]string{
-	"internal/server": with("internal/service/hit", "internal/service/stats",
-		"internal/service/admin", "internal/service/auth"),
+	// server 는 라우팅, 미들웨어(인증), 오류 처리기를 맡고 핸들러는 server/handlers 가 맡는다.
+	// handlers 는 server 를 import 하지 않는다. (server 가 handlers 를 import 하므로 순환이 된다)
+	"internal/server":          with("internal/server/handlers", "internal/service/auth"),
+	"internal/server/handlers": with("internal/service/hit", "internal/service/stats", "internal/service/admin", "internal/service/auth"),
 
 	"internal/service/hit":   with("internal/repository", "internal/repository/store"),
 	"internal/service/stats": with("internal/repository", "internal/repository/store", "internal/service/hit"),
@@ -151,7 +153,7 @@ func check(root string) ([]string, error) {
 				}
 				switch {
 				case names[x.Name] == "time" && sel.Sel.Name == "Now" &&
-					(pkg == "internal/server" || under(pkg, "internal/service")):
+					(under(pkg, "internal/server") || under(pkg, "internal/service")):
 					found = append(found, rel+": time.Now 대신 base/clock 을 씁니다")
 				case names[x.Name] == modulePath+"/internal/repository/store" && sel.Sel.Name == "Store" &&
 					under(pkg, "internal/service"):

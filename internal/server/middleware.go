@@ -1,11 +1,7 @@
 package server
 
 import (
-	"crypto/rand"
-	"encoding/binary"
-	"encoding/hex"
 	"fmt"
-	"sync/atomic"
 
 	"github.com/gtcheols/rcnd-common/ctxs"
 	"github.com/gtcheols/rcnd-common/logs"
@@ -19,11 +15,11 @@ import (
 func observe(clk clock.Clock) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) (err error) {
-			id := newRequestID()
+			// 요청 ID 는 ctxs 가 만든다. 방문자가 보낸 X-Request-ID 헤더는 믿지 않고 읽지 않는다. (공개 수집 경로이므로)
 			r := c.Request()
-			ctx := ctxs.WithRequestID(r.Context(), id)
+			ctx := ctxs.WithRequestID(r.Context(), "")
 			c.SetRequest(r.WithContext(ctx))
-			c.Response().Header().Set("X-Request-ID", id)
+			c.Response().Header().Set("X-Request-ID", ctxs.RequestID(ctx))
 
 			start := clk.Now()
 			defer func() {
@@ -38,15 +34,4 @@ func observe(clk clock.Clock) echo.MiddlewareFunc {
 			return next(c)
 		}
 	}
-}
-
-var fallbackSeq atomic.Uint64
-
-// newRequestID 는 16 자리 16진수 요청 ID 를 만든다. 난수를 얻지 못하면 순번을 쓴다.
-func newRequestID() string {
-	var b [8]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		binary.BigEndian.PutUint64(b[:], fallbackSeq.Add(1))
-	}
-	return hex.EncodeToString(b[:])
 }

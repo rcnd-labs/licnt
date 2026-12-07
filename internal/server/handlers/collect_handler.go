@@ -1,4 +1,4 @@
-package server
+package handlers
 
 import (
 	"encoding/json"
@@ -31,8 +31,8 @@ func setCORS(c *echo.Context) {
 	c.Response().Header().Set("Access-Control-Allow-Origin", "*")
 }
 
-// countPreflight 는 application/json 으로 보내는 호출의 사전 요청에 응답한다.
-func (h *handlers) countPreflight(c *echo.Context) error {
+// CountPreflight 는 application/json 으로 보내는 호출의 사전 요청에 응답한다.
+func (h *Handlers) CountPreflight(c *echo.Context) error {
 	setCORS(c)
 	hd := c.Response().Header()
 	hd.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -64,9 +64,9 @@ func parseHitReq(w http.ResponseWriter, r *http.Request, maxBody int64) (model.H
 	return model.HitReq{SiteCode: b.SiteCode, Path: b.Path, Event: b.Event}, nil
 }
 
-// countHit 은 히트 수집(CountHit)에 응답한다. 오류는 본문 없이 상태 코드로만 알린다.
+// CountHit 은 히트 수집(CountHit)에 응답한다. 오류는 본문 없이 상태 코드로만 알린다.
 // 수집 응답은 방문자의 페이지 표시를 막지 않아야 하므로 캐시하지 않고 빨리 끝낸다.
-func (h *handlers) countHit(c *echo.Context) error {
+func (h *Handlers) CountHit(c *echo.Context) error {
 	setCORS(c)
 	c.Response().Header().Set("Cache-Control", "no-store")
 	r := c.Request()
@@ -75,7 +75,7 @@ func (h *handlers) countHit(c *echo.Context) error {
 		err = h.collector.Record(r.Context(), in)
 	}
 	if err != nil {
-		return c.NoContent(statusOf(err))
+		return c.NoContent(StatusOf(err))
 	}
 	if r.Method == http.MethodGet {
 		return c.Blob(http.StatusOK, "image/gif", pixel)
