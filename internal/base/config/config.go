@@ -16,6 +16,9 @@ const (
 	KeyStorePath           = "store.path"
 	KeyReplicaURL          = "replica.url"
 	KeyReplicaShutdownSync = "replica.shutdown_sync_timeout"
+	KeyReplicaRetention    = "replica.retention"
+	KeyReplicaCompact      = "replica.compact_interval"
+	KeyReplicaSnapshot     = "replica.snapshot_interval"
 	KeyLeaseTTL            = "lease.ttl"
 	KeyHitFlushInterval    = "hit.flush_interval"
 	KeyHitFlushMaxHits     = "hit.flush_max_hits"
@@ -60,7 +63,12 @@ type ConfigVo struct {
 	// ReplicaURL 은 복제본 위치(gs://bucket/path 또는 파일 경로)이다. 비우면 복제하지 않는다. (로컬 개발)
 	ReplicaURL          string
 	ReplicaShutdownSync time.Duration
-	LeaseTTL            time.Duration
+	// ReplicaRetention, ReplicaCompactInterval, ReplicaSnapshotInterval 은 복제본의 보관 기간과 압축·스냅샷 주기이다.
+	// 0 이면 복제 구현의 기본값을 쓴다. 큰 DB 의 복원 시간과 메모리를 보고 M3 에서 확정한다.
+	ReplicaRetention        time.Duration
+	ReplicaCompactInterval  time.Duration
+	ReplicaSnapshotInterval time.Duration
+	LeaseTTL                time.Duration
 
 	HitFlushInterval    time.Duration
 	HitFlushMaxHits     int
@@ -96,6 +104,9 @@ func Load(base *apps.BaseAppConf) (*ConfigVo, error) {
 		fallback time.Duration
 	}{
 		{&conf.ReplicaShutdownSync, KeyReplicaShutdownSync, DefaultReplicaShutdownSync},
+		{&conf.ReplicaRetention, KeyReplicaRetention, 0},
+		{&conf.ReplicaCompactInterval, KeyReplicaCompact, 0},
+		{&conf.ReplicaSnapshotInterval, KeyReplicaSnapshot, 0},
 		{&conf.LeaseTTL, KeyLeaseTTL, DefaultLeaseTTL},
 		{&conf.HitFlushInterval, KeyHitFlushInterval, DefaultFlushInterval},
 		{&conf.HitFlushTimeout, KeyHitFlushTimeout, DefaultFlushTimeout},
@@ -145,6 +156,18 @@ func (c *ConfigVo) validate() error {
 	} {
 		if p.d <= 0 {
 			return fmt.Errorf("config: %s must be positive, got %s", p.key, p.d)
+		}
+	}
+	for _, p := range []struct {
+		key string
+		d   time.Duration
+	}{
+		{KeyReplicaRetention, c.ReplicaRetention},
+		{KeyReplicaCompact, c.ReplicaCompactInterval},
+		{KeyReplicaSnapshot, c.ReplicaSnapshotInterval},
+	} {
+		if p.d < 0 {
+			return fmt.Errorf("config: %s must not be negative, got %s", p.key, p.d)
 		}
 	}
 	for _, p := range []struct {

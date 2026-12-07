@@ -100,7 +100,13 @@ func newReplica(conf *config.ConfigVo) (replica.Replicator, replica.Lease, error
 	if conf.InstanceID == "" {
 		return nil, nil, errors.New("instance id is empty")
 	}
-	rep, err := litestream.New(litestream.Options{URL: conf.ReplicaURL, ShutdownSyncTimeout: conf.ReplicaShutdownSync})
+	rep, err := litestream.New(litestream.Options{
+		URL:                 conf.ReplicaURL,
+		ShutdownSyncTimeout: conf.ReplicaShutdownSync,
+		Retention:           conf.ReplicaRetention,
+		CompactInterval:     conf.ReplicaCompactInterval,
+		SnapshotInterval:    conf.ReplicaSnapshotInterval,
+	})
 	if err != nil {
 		return nil, nil, err
 	}
