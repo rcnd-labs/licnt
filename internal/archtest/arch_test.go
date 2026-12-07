@@ -25,6 +25,8 @@ func TestCheckFindsViolations(t *testing.T) {
 	}{
 		{"service 의 net/http", "internal/service/hit/a.go",
 			`package hit; import _ "net/http"`, "net/http"},
+		{"service 의 echo", "internal/service/hit/a.go",
+			`package hit; import _ "github.com/labstack/echo/v5"`, "internal/server"},
 		{"service 의 구현 import", "internal/service/stats/a.go",
 			`package stats; import _ "` + internal + `repository/store/sqlite"`, "import 할 수 없습니다"},
 		{"repository 의 구현 import", "internal/repository/a.go",

@@ -3,7 +3,10 @@ package server
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
+
+	"github.com/labstack/echo/v5"
 
 	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
@@ -31,7 +34,7 @@ type handlers struct {
 	maxBody   int64
 }
 
-// New 는 licnt 의 모든 경로를 처리하는 핸들러를 만든다.
+// New 는 licnt 의 모든 경로를 처리하는 핸들러를 만든다. 반환값은 Echo 이지만 http.Handler 로만 다룬다.
 func New(d Deps) http.Handler {
 	if d.Clock == nil {
 		d.Clock = clock.System()
@@ -41,10 +44,14 @@ func New(d Deps) http.Handler {
 	}
 	h := &handlers{collector: d.Collector, health: d.Health, maxBody: d.MaxBodyBytes}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/check", h.checkHealth)
-	mux.HandleFunc("GET /count", h.countHit)
-	mux.HandleFunc("POST /count", h.countHit)
-	mux.HandleFunc("OPTIONS /count", h.countPreflight)
-	return chain(mux, d.Clock)
+	e := echo.New()
+	e.Logger = slog.New(slog.DiscardHandler) // 로그는 rcnd-common 의 logs 로 남긴다
+	e.HTTPErrorHandler = handleError
+	e.Pre(observe(d.Clock)) // 라우팅 전에 실행하므로 없는 경로(404)와 허용하지 않는 메서드(405)도 포함한다
+
+	e.GET("/health/check", h.checkHealth)
+	e.GET("/count", h.countHit)
+	e.POST("/count", h.countHit)
+	e.OPTIONS("/count", h.countPreflight)
+	return e
 }

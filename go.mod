@@ -5,6 +5,7 @@ go 1.27.0
 require (
 	cloud.google.com/go/storage v1.56.0
 	github.com/benbjohnson/litestream v0.5.19
+	github.com/labstack/echo/v5 v5.4.7
 	github.com/superfly/ltx v0.5.3
 	modernc.org/sqlite v1.62.0
 )
@@ -71,7 +72,7 @@ require (
 	golang.org/x/sync v0.24.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
-	golang.org/x/time v0.14.0 // indirect
+	golang.org/x/time v0.15.0 // indirect
 	google.golang.org/api v0.264.0 // indirect
 	google.golang.org/genproto v0.0.0-20260128011058-8636f8732409 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260526163538-3dc84a4a5aaa // indirect

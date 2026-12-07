@@ -59,6 +59,7 @@ var confined = map[string][]string{
 	"modernc.org/sqlite":          {"internal/repository/store/sqlite"},
 	"github.com/benbjohnson/":     {"internal/repository/replica/litestream"},
 	"cloud.google.com/go/storage": {"internal/repository/replica/litestream"},
+	"github.com/labstack/echo/":   {"internal/server"},
 }
 
 func under(pkg, dir string) bool { return pkg == dir || strings.HasPrefix(pkg, dir+"/") }

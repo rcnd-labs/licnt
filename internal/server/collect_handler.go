@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/labstack/echo/v5"
+
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 )
 
@@ -25,19 +27,22 @@ type hitBody struct {
 	Event    bool   `json:"event"`
 }
 
-func setCORS(w http.ResponseWriter) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+func setCORS(c *echo.Context) {
+	c.Response().Header().Set("Access-Control-Allow-Origin", "*")
 }
 
 // countPreflight 는 application/json 으로 보내는 호출의 사전 요청에 응답한다.
-func (h *handlers) countPreflight(w http.ResponseWriter, _ *http.Request) {
-	setCORS(w)
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-	w.Header().Set("Access-Control-Max-Age", "86400")
-	w.WriteHeader(http.StatusNoContent)
+func (h *handlers) countPreflight(c *echo.Context) error {
+	setCORS(c)
+	hd := c.Response().Header()
+	hd.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+	hd.Set("Access-Control-Allow-Headers", "Content-Type")
+	hd.Set("Access-Control-Max-Age", "86400")
+	return c.NoContent(http.StatusNoContent)
 }
 
+// parseHitReq 는 요청에서 히트를 뽑는다. 본문은 Content-Type 과 관계없이 JSON 으로 읽어야 해서
+// Echo 의 Bind 는 쓰지 않는다. (Bind 는 Content-Type 으로 형식을 고른다)
 func parseHitReq(w http.ResponseWriter, r *http.Request, maxBody int64) (model.HitReq, error) {
 	if r.Method == http.MethodGet {
 		q := r.URL.Query()
@@ -61,22 +66,19 @@ func parseHitReq(w http.ResponseWriter, r *http.Request, maxBody int64) (model.H
 
 // countHit 은 히트 수집(CountHit)에 응답한다. 오류는 본문 없이 상태 코드로만 알린다.
 // 수집 응답은 방문자의 페이지 표시를 막지 않아야 하므로 캐시하지 않고 빨리 끝낸다.
-func (h *handlers) countHit(w http.ResponseWriter, r *http.Request) {
-	setCORS(w)
-	w.Header().Set("Cache-Control", "no-store")
-	in, err := parseHitReq(w, r, h.maxBody)
+func (h *handlers) countHit(c *echo.Context) error {
+	setCORS(c)
+	c.Response().Header().Set("Cache-Control", "no-store")
+	r := c.Request()
+	in, err := parseHitReq(c.Response(), r, h.maxBody)
 	if err == nil {
 		err = h.collector.Record(r.Context(), in)
 	}
 	if err != nil {
-		w.WriteHeader(statusOf(err))
-		return
+		return c.NoContent(statusOf(err))
 	}
 	if r.Method == http.MethodGet {
-		w.Header().Set("Content-Type", "image/gif")
-		_, _ = w.Write(pixel)
-		return
+		return c.Blob(http.StatusOK, "image/gif", pixel)
 	}
-
-	w.WriteHeader(http.StatusNoContent)
+	return c.NoContent(http.StatusNoContent)
 }

@@ -62,6 +62,28 @@ func TestUnknownRequests(t *testing.T) {
 	}
 }
 
+// 라우터 앞에서 실행하므로 없는 경로와 허용하지 않는 메서드에도 요청 ID 가 붙고 본문은 비어 있다.
+// HEAD 는 히트로 세지 않는다.
+func TestUnroutedRequests(t *testing.T) {
+	c := &fakeCollector{}
+	h := New(Deps{Collector: c})
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/nothing", http.StatusNotFound},
+		{http.MethodHead, "/count?site_code=abc&path=/a", http.StatusMethodNotAllowed},
+	} {
+		rec := serve(h, tc.method, tc.path, "")
+		if rec.Code != tc.want || rec.Body.Len() != 0 || len(rec.Header().Get("X-Request-ID")) != 16 {
+			t.Errorf("%s %s: status=%d body=%q id=%q", tc.method, tc.path, rec.Code, rec.Body, rec.Header().Get("X-Request-ID"))
+		}
+	}
+	if len(c.got) != 0 {
+		t.Fatalf("히트로 센 요청이 있다: %v", c.got)
+	}
+}
+
 func TestRequestIDHeader(t *testing.T) {
 	rec := serve(New(Deps{}), http.MethodGet, "/health/check", "")
 	if len(rec.Header().Get("X-Request-ID")) != 16 {
