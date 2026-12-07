@@ -1,10 +1,10 @@
 APP := licnt
 CMD := ./cmd/$(APP)
 
-.PHONY: help build run test vet fmt fmt-check check fix-check clean
+.PHONY: help build run test vet fmt fmt-check check fix-check dist image deploy clean
 
 help:
-	@echo "targets: build run test vet fmt check fix-check clean"
+	@echo "targets: build run test vet fmt check fix-check dist image deploy clean"
 	@echo "run ARGS: make run ARGS=\"--help\""
 
 build:
@@ -31,6 +31,14 @@ check: build vet fmt-check test
 # go fix 로 고칠 부분이 있는지 확인만 한다. (마일스톤을 마칠 때마다 실행)
 fix-check:
 	@out="$$(go fix -diff ./...)"; if [ -n "$$out" ]; then echo "$$out"; exit 1; fi
+
+# 리눅스 정적 바이너리를 bin/dist 에 만든다. 이미지에는 복사만 한다. 커밋하지 않은 변경이 있으면 실패한다.
+dist image:
+	deploy/image.sh
+
+# 이미지를 올리고 Cloud Run 에 배포한다. GCP 리소스가 바뀌므로 환경변수를 확인한 뒤 실행한다. (deploy/deploy.sh 머리 주석)
+deploy: image
+	deploy/deploy.sh
 
 clean:
 	rm -rf bin
