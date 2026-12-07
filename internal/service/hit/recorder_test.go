@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
+	"github.com/gtcheols/rcnd-common/clocks"
+
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
 )
@@ -95,9 +96,9 @@ var (
 	site = model.Site{SiteID: "s1", SiteCode: "code1"}
 )
 
-func newRec(t *testing.T, repo *fakeRepo, mod func(*Options)) (*Recorder, *clock.Fake) {
+func newRec(t *testing.T, repo *fakeRepo, mod func(*Options)) (*Recorder, *clocks.FakeClock) {
 	t.Helper()
-	clk := clock.NewFake(t0)
+	clk := clocks.NewFakeClock(t0)
 	opts := Options{Clock: clk, FlushInterval: time.Minute, FlushMaxHits: 100, BufferMaxHits: 1000}
 	if mod != nil {
 		mod(&opts)

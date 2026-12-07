@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/gtcheols/rcnd-common/logs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
@@ -47,7 +47,7 @@ type Deps struct {
 	OpenStore func(ctx context.Context, path string) (store.Store, error)
 	Replica   replica.Replicator
 	Lease     replica.Lease
-	Clock     clock.Clock
+	Clock     clocks.Clock
 }
 
 // Repository 는 DB 와 복제본, 작성 권한을 하나로 묶는다.
@@ -73,7 +73,7 @@ type Repository struct {
 // 복제본에 파일이 있는데 복원하지 못하면 오류를 돌려준다. (빈 DB 로 시작해 기존 데이터를 덮지 않기 위함)
 func Open(ctx context.Context, cfg Config, deps Deps) (*Repository, error) {
 	if deps.Clock == nil {
-		deps.Clock = clock.System()
+		deps.Clock = clocks.SystemClock()
 	}
 	if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0o755); err != nil {
 		return nil, fmt.Errorf("repository: create db dir: %w", err)

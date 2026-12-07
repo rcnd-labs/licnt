@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/labstack/echo/v5"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 	"github.com/gtcheols/rcnd-licnt/internal/server/handlers"
 )
 
@@ -16,14 +16,14 @@ import (
 type Deps struct {
 	Collector    handlers.Collector
 	Health       func(ctx context.Context) error // 복원이 끝나고 DB 에 접근할 수 있으면 nil. 비우면 항상 정상
-	Clock        clock.Clock                     // 비우면 실제 시계
+	Clock        clocks.Clock                    // 비우면 실제 시계
 	MaxBodyBytes int64                           // 수집 요청 본문 상한. 0 은 기본값
 }
 
 // New 는 licnt 의 모든 경로를 처리하는 핸들러를 만든다. 반환값은 Echo 이지만 http.Handler 로만 다룬다.
 func New(d Deps) http.Handler {
 	if d.Clock == nil {
-		d.Clock = clock.System()
+		d.Clock = clocks.SystemClock()
 	}
 	collect := handlers.NewCollect(d.Collector, d.MaxBodyBytes)
 	health := handlers.NewHealth(d.Health)

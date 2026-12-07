@@ -14,10 +14,9 @@ import (
 
 	ls "github.com/benbjohnson/litestream"
 	"github.com/benbjohnson/litestream/file"
+	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/superfly/ltx"
 	_ "modernc.org/sqlite"
-
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 )
 
 func TestMain(m *testing.M) {
@@ -245,7 +244,7 @@ func TestNoSyncMeansNoUpload(t *testing.T) {
 
 func TestMaintainCompactsAndKeepsData(t *testing.T) {
 	dir := t.TempDir()
-	clk := clock.NewFake(time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC))
+	clk := clocks.NewFakeClock(time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC))
 	r, _ := newRep(t, dir, func(o *Options) {
 		o.Clock = clk
 		o.L0Retention = time.Nanosecond

@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/gtcheols/rcnd-common/logs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
 )
@@ -48,7 +48,7 @@ type Options struct {
 	FlushMaxHits  int           // 버퍼가 이 건수에 닿으면 간격 전에도 플러시한다
 	BufferMaxHits int           // 플러시에 실패해 쌓일 수 있는 상한. 넘으면 새 히트를 버린다
 	FlushTimeout  time.Duration // 플러시 한 번의 마감
-	Clock         clock.Clock
+	Clock         clocks.Clock
 }
 
 func (o *Options) fill() {
@@ -65,7 +65,7 @@ func (o *Options) fill() {
 		o.FlushTimeout = DefaultFlushTimeout
 	}
 	if o.Clock == nil {
-		o.Clock = clock.System()
+		o.Clock = clocks.SystemClock()
 	}
 }
 

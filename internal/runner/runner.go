@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/gtcheols/rcnd-common/apps"
+	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/gtcheols/rcnd-common/logs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 	"github.com/gtcheols/rcnd-licnt/internal/base/config"
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository"
@@ -71,7 +71,7 @@ func (r *Runner) assembleData(ctx context.Context) error {
 		OpenStore: func(ctx context.Context, path string) (store.Store, error) { return sqlite.Open(ctx, path) },
 		Replica:   rep,
 		Lease:     lease,
-		Clock:     clock.System(),
+		Clock:     clocks.SystemClock(),
 	})
 	if err != nil {
 		return fmt.Errorf("runner: open repository: %w", err)

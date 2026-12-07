@@ -10,7 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
+	"github.com/gtcheols/rcnd-common/clocks"
+
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
 )
 
@@ -20,7 +21,7 @@ type fileLease struct {
 	path  string
 	owner string
 	ttl   time.Duration
-	clock clock.Clock
+	clock clocks.Clock
 
 	mu  sync.Mutex
 	has bool
@@ -34,7 +35,7 @@ type leaseRecord struct {
 
 var _ replica.Lease = (*fileLease)(nil)
 
-func newFileLease(dir, owner string, ttl time.Duration, clk clock.Clock) *fileLease {
+func newFileLease(dir, owner string, ttl time.Duration, clk clocks.Clock) *fileLease {
 	return &fileLease{path: filepath.Join(dir, "lease"), owner: owner, ttl: ttl, clock: clk}
 }
 

@@ -16,9 +16,9 @@ import (
 	ls "github.com/benbjohnson/litestream"
 	_ "github.com/benbjohnson/litestream/file" // file:// 복제본
 	_ "github.com/benbjohnson/litestream/gs"   // gs:// 복제본
+	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/superfly/ltx"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
 )
 
@@ -47,7 +47,7 @@ type Options struct {
 	CompactInterval time.Duration
 	// SnapshotInterval 은 새 스냅샷을 만드는 주기이다.
 	SnapshotInterval time.Duration
-	Clock            clock.Clock
+	Clock            clocks.Clock
 }
 
 func (o *Options) fill() {
@@ -67,7 +67,7 @@ func (o *Options) fill() {
 		o.SnapshotInterval = DefaultSnapshotInterval
 	}
 	if o.Clock == nil {
-		o.Clock = clock.System()
+		o.Clock = clocks.SystemClock()
 	}
 }
 
