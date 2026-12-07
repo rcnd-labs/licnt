@@ -23,8 +23,7 @@ image="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT}/${AR_REPO}/${SERVICE}:${tag}"
 
 run() { echo "+ $*"; [ "${DRY_RUN:-}" = "1" ] || "$@"; }
 
-run docker build --platform linux/amd64 -t "$image" "$root/bin/dist"
-run docker push "$image"
+run docker buildx build --platform linux/amd64 -t "$image" --push "$root/bin/dist"
 
 env_vars="REPLICA_URL=${REPLICA_URL}"
 [ -n "${EXTRA_ENV:-}" ] && env_vars="${env_vars},${EXTRA_ENV}"
