@@ -55,14 +55,12 @@ func TestFileLeaseOneWinner(t *testing.T) {
 	var wins atomic.Int64
 	var wg sync.WaitGroup
 	for i := range 12 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			l := newFileLease(dir, string(rune('a'+i)), time.Minute, clk)
 			if ok, err := l.Acquire(context.Background()); err == nil && ok {
 				wins.Add(1)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if wins.Load() != 1 {

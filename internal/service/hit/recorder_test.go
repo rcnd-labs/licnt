@@ -328,16 +328,14 @@ func TestConcurrentRecord(t *testing.T) {
 	h, _ := newRec(t, repo, func(o *Options) { o.FlushMaxHits = 50 })
 	var wg sync.WaitGroup
 	for range 20 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range 100 {
 				if err := h.Record(context.Background(), model.HitReq{SiteCode: "code1", Path: "/a"}); err != nil {
 					t.Error(err)
 					return
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if err := h.Close(context.Background()); err != nil {
