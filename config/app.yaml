@@ -11,7 +11,7 @@ replica:
   url: ""
   shutdown_sync_timeout: 3s # 종료할 때 마지막 복제를 다시 시도하는 시간. 종료 마감(8s) 안이어야 한다
 lease:
-  ttl: 30s # 작성 권한 유효 시간. 갱신 방식과 함께 M3 에서 다시 정한다
+  ttl: 3m # 작성 권한 유효 시간. hit.flush_interval 보다 길어야 한다. 남은 시간이 절반 이하일 때만 갱신한다
 hit:
   flush_interval: 60s # 마지막 플러시 시도 뒤 이 시간이 지나면 다음 수집 요청이 플러시한다
   flush_max_hits: 1000 # 버퍼가 이 건수에 닿으면 간격 전에도 플러시한다

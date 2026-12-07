@@ -61,11 +61,16 @@ func (r *Runner) Prepare(ctx context.Context, base *apps.BaseAppConf) error {
 
 // assembleData 는 복제 구현을 고르고 Repository 와 히트 서비스를 만든다.
 func (r *Runner) assembleData(ctx context.Context) error {
+	if r.conf.ReplicaURL != "" && r.conf.LeaseTTL <= r.conf.HitFlushInterval {
+		// 플러시 사이에 권한이 끝나 매 플러시마다 다시 얻게 된다. (쓰기 작업이 늘어난다)
+		logs.Warn("lease ttl is not longer than hit flush interval, the lease is acquired again on every flush",
+			"lease_ttl", r.conf.LeaseTTL.String(), "flush_interval", r.conf.HitFlushInterval.String())
+	}
 	rep, lease, err := newReplica(r.conf)
 	if err != nil {
 		return err
 	}
-	r.repo, err = repository.Open(ctx, repository.Config{DBPath: r.conf.StorePath}, repository.Deps{
+	r.repo, err = repository.Open(ctx, repository.Config{DBPath: r.conf.StorePath, RenewBelow: r.conf.LeaseTTL / 2}, repository.Deps{
 		OpenStore: func(ctx context.Context, path string) (store.Store, error) { return sqlite.Open(ctx, path) },
 		Replica:   rep,
 		Lease:     lease,

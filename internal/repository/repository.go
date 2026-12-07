@@ -25,6 +25,8 @@ const (
 	LogKeyFound  = "found"
 	LogKeyMillis = "ms"
 	LogKeyError  = "error"
+
+	LogKeyRemainingMillis = "remaining_ms"
 )
 
 const maintainTimeout = 30 * time.Second
@@ -33,6 +35,9 @@ const maintainTimeout = 30 * time.Second
 type Config struct {
 	// DBPath 는 로컬 DB 파일 경로이다. 복제본이 원본이며 이 파일은 복원한 사본이다.
 	DBPath string
+	// RenewBelow 는 작성 권한의 남은 시간이 이 값 이하일 때만 갱신한다. 0 이하이면 쓸 때마다 갱신한다.
+	// 갱신은 GCS 쓰기 작업이므로 TTL 의 절반 정도로 두어 횟수를 줄인다. (03 의 8장)
+	RenewBelow time.Duration
 }
 
 // Deps 는 runner 가 고른 구현이다.
@@ -130,8 +135,12 @@ func (r *Repository) tryWriterLocked(ctx context.Context) (bool, error) {
 		}
 	}
 	if r.deps.Lease.Held() {
+		if r.cfg.RenewBelow > 0 && r.deps.Lease.Remaining() > r.cfg.RenewBelow {
+			return true, nil // 아직 충분히 남았다
+		}
 		err := r.deps.Lease.Renew(ctx)
 		if err == nil {
+			logs.InfoContext(ctx, "writer lease renewed", LogKeyRemainingMillis, r.deps.Lease.Remaining().Milliseconds())
 			return true, nil
 		}
 		if errors.Is(err, replica.ErrLost) {

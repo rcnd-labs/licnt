@@ -59,10 +59,11 @@ func (f *fakeRep) Close(_ context.Context, flush bool) error {
 }
 
 type fakeLease struct {
-	c        *calls
-	held     bool
-	grant    bool
-	renewErr error
+	c         *calls
+	held      bool
+	grant     bool
+	renewErr  error
+	remaining time.Duration // 0 이면 1분
 }
 
 func (f *fakeLease) Acquire(context.Context) (bool, error) {
@@ -79,8 +80,13 @@ func (f *fakeLease) Renew(context.Context) error {
 	}
 	return f.renewErr
 }
-func (f *fakeLease) Held() bool                    { return f.held }
-func (f *fakeLease) Remaining() time.Duration      { return time.Minute }
+func (f *fakeLease) Held() bool { return f.held }
+func (f *fakeLease) Remaining() time.Duration {
+	if f.remaining > 0 {
+		return f.remaining
+	}
+	return time.Minute
+}
 func (f *fakeLease) Release(context.Context) error { f.c.add("release"); f.held = false; return nil }
 
 // fakeStore 는 트랜잭션이 바꾼 것으로 보고할 값을 정한다.
@@ -284,4 +290,48 @@ func TestCloseWithoutLeaseWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	eq(t, e.c.take(), []string{"replica-close-discard", "store-close"})
+}
+
+// 갱신은 GCS 쓰기 작업이므로 남은 시간이 기준 이하일 때만 한다.
+func TestRenewOnlyWhenLeaseIsRunningOut(t *testing.T) {
+	c := &calls{}
+	e := &env{c: c, rep: &fakeRep{c: c}, lease: &fakeLease{c: c, grant: true}, st: &fakeStore{c: c, changed: true}}
+	repo, err := Open(context.Background(), Config{DBPath: filepath.Join(t.TempDir(), "d", "licnt.db"), RenewBelow: 30 * time.Second}, Deps{
+		OpenStore: func(context.Context, string) (store.Store, error) { return e.st, nil },
+		Replica:   e.rep,
+		Lease:     e.lease,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.repo = repo
+	c.take()
+
+	count := func(name string) int {
+		n := 0
+		for _, s := range c.take() {
+			if s == name {
+				n++
+			}
+		}
+		return n
+	}
+
+	e.lease.remaining = time.Minute // 충분히 남았다
+	for range 3 {
+		if err := e.write(noop); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := count("renew"); n != 0 {
+		t.Fatalf("충분히 남았는데 %d 번 갱신했다", n)
+	}
+
+	e.lease.remaining = 20 * time.Second // 기준 이하
+	if err := e.write(noop); err != nil {
+		t.Fatal(err)
+	}
+	if n := count("renew"); n != 1 {
+		t.Fatalf("기준 이하에서 갱신 횟수 = %d, want 1", n)
+	}
 }
