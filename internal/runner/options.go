@@ -35,6 +35,6 @@ func Options() []apps.AppOption {
 		apps.WithCustEnv(config.KeyTestSiteCode, "TEST_SITE_CODE", "create a test site with this code (not in prod)"),
 		apps.WithCustEnv(config.KeyTestSiteName, "TEST_SITE_NAME", "test site name"),
 		apps.WithCustEnv(config.KeyTestSiteDomain, "TEST_SITE_DOMAIN", "test site domain"),
-		apps.WithLoggerInitializer(apps.DefaultLoggerInitializer()),
+		apps.WithLoggerInitializer(loggerInitializer()),
 	}
 }
