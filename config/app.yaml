@@ -15,7 +15,7 @@ replica:
   compact_interval: 0s
   snapshot_interval: 0s
 lease:
-  ttl: 3m # 작성 권한 유효 시간. hit.flush_interval 보다 길어야 한다. 남은 시간이 절반 이하일 때만 갱신한다
+  ttl: 30s # 작성 권한 유효 시간. 권한은 쓰는 동안만 가진다. 비정상 종료한 인스턴스의 권한이 풀리는 시간이다
 hit:
   flush_interval: 60s # 마지막 플러시 시도 뒤 이 시간이 지나면 다음 수집 요청이 플러시한다
   flush_max_hits: 1000 # 버퍼가 이 건수에 닿으면 간격 전에도 플러시한다

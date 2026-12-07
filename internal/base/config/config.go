@@ -37,10 +37,9 @@ const (
 	DefaultShutdownTimeout = "8s"
 
 	DefaultReplicaShutdownSync = 3 * time.Second
-	// DefaultLeaseTTL 은 작성 권한의 유효 시간이다. 플러시 간격보다 길어야 플러시마다 다시 얻지 않는다.
-	// 남은 시간이 절반 이하일 때만 갱신하므로 이 값이 길수록 갱신(GCS 쓰기)이 줄지만, 비정상 종료한
-	// 인스턴스의 권한이 풀릴 때까지 다른 인스턴스가 기다리는 시간이 길어진다. 실환경 측정 뒤 확정한다.
-	DefaultLeaseTTL         = 3 * time.Minute
+	// DefaultLeaseTTL 은 작성 권한의 유효 시간이다. 권한은 쓰는 동안만 가지므로 비정상 종료했거나
+	// 복제에 실패한 인스턴스의 권한이 풀리기까지의 시간이며, 복제 한 번의 마감이기도 하다.
+	DefaultLeaseTTL         = 30 * time.Second
 	DefaultFlushInterval    = 60 * time.Second
 	DefaultFlushMaxHits     = 1000
 	DefaultBufferMaxHits    = 10000

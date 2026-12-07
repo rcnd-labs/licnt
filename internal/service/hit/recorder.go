@@ -22,6 +22,12 @@ const (
 	DefaultFlushTimeout  = 10 * time.Second
 )
 
+// 종료할 때 다른 인스턴스가 쓰는 중이면 이 간격으로 다시 시도한다. (합해 약 3초, 종료 마감 안)
+const (
+	closeAttempts  = 10
+	closeRetryWait = 300 * time.Millisecond
+)
+
 // 로그 속성 이름.
 const (
 	LogKeyHits    = "hits"
@@ -221,10 +227,19 @@ func (h *Recorder) Status() model.BufferStatus {
 	return model.BufferStatus{Buffered: h.buffered, Dropped: h.dropped, LastFlushAt: h.lastFlushAt, FlushOK: h.flushOK}
 }
 
-// Close 는 마지막 플러시를 한다. 반영하지 못한 히트는 버리고 버린 수를 기록한다.
-// (작성 권한을 얻지 못한 채 종료하는 경우. 배포 중의 수집 누락은 허용한다)
+// Close 는 마지막 플러시를 한다. 작성 권한을 얻지 못하면 잠시 다시 시도한다.
+// 그래도 반영하지 못한 히트는 버리고 버린 수를 기록한다.
 func (h *Recorder) Close(ctx context.Context) error {
 	err := h.flush(ctx, false)
+retry:
+	for i := 1; i < closeAttempts && model.CodeOf(err) == model.CodeNotWriter; i++ {
+		select {
+		case <-ctx.Done():
+			break retry
+		case <-time.After(closeRetryWait):
+			err = h.flush(ctx, false)
+		}
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.buffered > 0 {

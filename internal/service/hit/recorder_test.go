@@ -289,7 +289,9 @@ func TestCloseFlushesAndDropsWhenNotWriter(t *testing.T) {
 	}
 
 	repo2 := newFakeRepo(site)
-	repo2.errs = []error{model.ErrNotWriter}
+	for range closeAttempts {
+		repo2.errs = append(repo2.errs, model.ErrNotWriter)
+	}
 	h2, _ := newRec(t, repo2, nil)
 	rec(t, h2, "/a", false)
 	rec(t, h2, "/b", false)
@@ -298,6 +300,20 @@ func TestCloseFlushesAndDropsWhenNotWriter(t *testing.T) {
 	}
 	if st := h2.Status(); st.Dropped != 2 || st.Buffered != 0 {
 		t.Fatalf("권한 없이 종료: %+v, want 버린 2", st)
+	}
+}
+
+// 다른 인스턴스가 잠깐 쓰는 중이면 다시 시도해 반영한다.
+func TestCloseRetriesWhileNotWriter(t *testing.T) {
+	repo := newFakeRepo(site)
+	repo.errs = []error{model.ErrNotWriter, model.ErrNotWriter}
+	h, _ := newRec(t, repo, nil)
+	rec(t, h, "/a", false)
+	if err := h.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.Status(); st.Dropped != 0 || repo.totals[model.TotalKey{SiteID: "s1"}].Views != 1 {
+		t.Fatalf("다시 시도해 반영해야 한다: %+v", st)
 	}
 }
 

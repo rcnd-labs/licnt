@@ -25,19 +25,21 @@ const (
 	LogKeyFound  = "found"
 	LogKeyMillis = "ms"
 	LogKeyError  = "error"
-
-	LogKeyRemainingMillis = "remaining_ms"
+	LogKeyFails  = "fails"
 )
 
-const maintainTimeout = 30 * time.Second
+const (
+	// maintainTimeout 은 압축·스냅샷의 마감이다. 수집 요청 안에서 돌므로 짧게 둔다.
+	maintainTimeout = 5 * time.Second
+	// maintainFailLimit 번 이어서 실패하면 오류로 기록한다. (복제본이 압축되지 않으면 복원이 느려진다)
+	maintainFailLimit = 3
+	releaseTimeout    = 3 * time.Second
+)
 
 // Config 는 Repository 의 설정이다.
 type Config struct {
 	// DBPath 는 로컬 DB 파일 경로이다. 복제본이 원본이며 이 파일은 복원한 사본이다.
 	DBPath string
-	// RenewBelow 는 작성 권한의 남은 시간이 이 값 이하일 때만 갱신한다. 0 이하이면 쓸 때마다 갱신한다.
-	// 갱신은 GCS 쓰기 작업이므로 TTL 의 절반 정도로 두어 횟수를 줄인다. (03 의 8장)
-	RenewBelow time.Duration
 }
 
 // Deps 는 runner 가 고른 구현이다.
@@ -57,7 +59,8 @@ type Repository struct {
 	writeMu sync.Mutex   // 쓰기, 작성 권한, 복원을 직렬화한다
 	st      store.Store
 
-	dirty bool // DB 에 반영했으나 아직 복제하지 못한 변경이 있음 (writeMu 로 보호)
+	dirty         bool // DB 에 반영했으나 아직 복제하지 못한 변경이 있음 (writeMu 로 보호)
+	maintainFails int  // 이어서 실패한 압축·스냅샷 횟수 (writeMu 로 보호)
 
 	statMu    sync.Mutex
 	replOK    bool
@@ -66,9 +69,8 @@ type Repository struct {
 	lastError error
 }
 
-// Open 은 복제본에서 복원하고 DB 를 열고 복제를 시작한 뒤 작성 권한을 시도한다.
+// Open 은 복제본에서 복원하고 DB 를 열고 복제를 시작한다. 작성 권한은 쓸 때만 얻는다.
 // 복제본에 파일이 있는데 복원하지 못하면 오류를 돌려준다. (빈 DB 로 시작해 기존 데이터를 덮지 않기 위함)
-// 작성 권한을 얻지 못해도 오류가 아니다. 권한 없는 상태로 시작한다.
 func Open(ctx context.Context, cfg Config, deps Deps) (*Repository, error) {
 	if deps.Clock == nil {
 		deps.Clock = clock.System()
@@ -81,9 +83,6 @@ func Open(ctx context.Context, cfg Config, deps Deps) (*Repository, error) {
 	defer r.writeMu.Unlock()
 	if err := r.reopenLocked(ctx); err != nil {
 		return nil, err
-	}
-	if _, err := r.tryWriterLocked(ctx); err != nil {
-		logs.WarnContext(ctx, "writer lease attempt failed at startup", LogKeyError, err.Error())
 	}
 	return r, nil
 }
@@ -135,12 +134,8 @@ func (r *Repository) tryWriterLocked(ctx context.Context) (bool, error) {
 		}
 	}
 	if r.deps.Lease.Held() {
-		if r.cfg.RenewBelow > 0 && r.deps.Lease.Remaining() > r.cfg.RenewBelow {
-			return true, nil // 아직 충분히 남았다
-		}
 		err := r.deps.Lease.Renew(ctx)
 		if err == nil {
-			logs.InfoContext(ctx, "writer lease renewed", LogKeyRemainingMillis, r.deps.Lease.Remaining().Milliseconds())
 			return true, nil
 		}
 		if errors.Is(err, replica.ErrLost) {
@@ -165,7 +160,6 @@ func (r *Repository) tryWriterLocked(ctx context.Context) (bool, error) {
 			return false, err
 		}
 	}
-	logs.InfoContext(ctx, "writer lease acquired")
 	return true, nil
 }
 
@@ -190,7 +184,9 @@ func (r *Repository) Read(ctx context.Context, fn func(ctx context.Context, rd s
 	return fn(ctx, r.st.Reader())
 }
 
-// Write 는 작성 권한 확인 → 트랜잭션 → 복제 완료의 순서로 쓴다. 쓰기는 하나씩 실행한다.
+// Write 는 작성 권한 획득 → 트랜잭션 → 복제 완료 → 권한 반납의 순서로 쓴다. 쓰기는 하나씩 실행한다.
+// 쓰지 않는 동안 권한을 쥐지 않는다. (트래픽이 끊긴 채 남은 인스턴스가 다른 인스턴스를 막지 않게 함)
+// 복제하지 못한 변경이 있으면 권한을 계속 가진다.
 //
 // 오류는 반영 여부로 구분한다. NOT_WRITER 와 fn 이 돌려준 오류는 반영하지 않은 것이고,
 // REPLICATION_FAILED 는 로컬 DB 에는 반영했으나 복제하지 못한 것이다. (이후 쓰기에서 복제를 다시 시도한다)
@@ -209,6 +205,7 @@ func (r *Repository) Write(ctx context.Context, fn func(ctx context.Context, tx 
 	if !ok {
 		return notWriter(nil)
 	}
+	defer r.releaseIfCleanLocked(ctx)
 
 	changed, err := r.st.RunTx(ctx, fn)
 	if err != nil {
@@ -237,9 +234,28 @@ func (r *Repository) Write(ctx context.Context, fn func(ctx context.Context, tx 
 	mctx, mcancel := context.WithTimeout(context.WithoutCancel(ctx), maintainTimeout)
 	defer mcancel()
 	if err := r.deps.Replica.Maintain(mctx); err != nil {
-		logs.WarnContext(ctx, "replica maintenance failed", LogKeyError, err.Error())
+		r.maintainFails++
+		log := logs.WarnContext
+		if r.maintainFails >= maintainFailLimit {
+			log = logs.ErrorContext
+		}
+		log(ctx, "replica maintenance failed", LogKeyError, err.Error(), LogKeyFails, r.maintainFails)
+	} else {
+		r.maintainFails = 0
 	}
 	return nil
+}
+
+// releaseIfCleanLocked 는 복제할 것이 남지 않았으면 작성 권한을 반납한다. 실패하면 TTL 이 지나 풀린다.
+func (r *Repository) releaseIfCleanLocked(ctx context.Context) {
+	if r.dirty || !r.deps.Lease.Held() {
+		return
+	}
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+	defer cancel()
+	if err := r.deps.Lease.Release(rctx); err != nil {
+		logs.WarnContext(ctx, "writer lease release failed", LogKeyError, err.Error())
+	}
 }
 
 func (r *Repository) setReplication(ok bool, err error) {

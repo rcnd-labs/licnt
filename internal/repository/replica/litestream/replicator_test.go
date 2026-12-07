@@ -280,3 +280,37 @@ func TestMaintainCompactsAndKeepsData(t *testing.T) {
 		t.Fatalf("압축 뒤 복원이 읽은 파일 수 %d 가 압축 전 %d 보다 적어야 한다", after.gets.Load(), getsBefore)
 	}
 }
+
+// 내가 올린 변경은 "다른 인스턴스의 변경"이 아니다. (권한을 다시 얻을 때마다 복원하지 않게 함)
+// 다른 인스턴스가 올린 것은 변경으로 본다.
+func TestChangedIgnoresOwnSync(t *testing.T) {
+	dir := t.TempDir()
+	changed := func(r *Replicator) bool {
+		t.Helper()
+		c, err := r.Changed(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+
+	ra, _ := newRep(t, dir, nil)
+	a := start(t, ra)
+	for range 3 {
+		a.write(10)
+		a.sync()
+		if changed(ra) {
+			t.Fatal("내 변경을 다른 인스턴스의 것으로 봤다")
+		}
+	}
+
+	rb, _ := newRep(t, dir, nil)
+	b := start(t, rb)
+	b.write(10)
+	b.sync()
+	if !changed(ra) {
+		t.Fatal("다른 인스턴스의 변경을 알아채지 못했다")
+	}
+	a.close(false)
+	b.close(false)
+}

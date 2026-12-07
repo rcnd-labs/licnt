@@ -155,8 +155,8 @@ func TestOpenOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 복원 → DB 열기 → 복제 시작 → 작성 권한 시도 → (얻었으니) 복제본이 바뀌었는지 확인
-	eq(t, c.take(), []string{"restore", "open-store", "start", "acquire", "changed"})
+	// 복원 → DB 열기 → 복제 시작. 작성 권한은 쓸 때만 얻는다.
+	eq(t, c.take(), []string{"restore", "open-store", "start"})
 }
 
 func TestOpenFailsWhenRestoreFails(t *testing.T) {
@@ -179,8 +179,11 @@ func TestWriteOrder(t *testing.T) {
 	if err := e.write(noop); err != nil {
 		t.Fatal(err)
 	}
-	// 이미 권한이 있으면 갱신 → 트랜잭션 → 복제 → 정리
-	eq(t, e.c.take(), []string{"renew", "tx", "sync", "maintain"})
+	// 권한 획득 → 복제본 확인 → 트랜잭션 → 복제 → 정리 → 반납
+	eq(t, e.c.take(), []string{"acquire", "changed", "tx", "sync", "maintain", "release"})
+	if e.repo.Status().Writer {
+		t.Fatal("쓰기가 끝났는데 권한을 쥐고 있다")
+	}
 }
 
 func TestWriteWithoutChangeDoesNotSync(t *testing.T) {
@@ -189,7 +192,7 @@ func TestWriteWithoutChangeDoesNotSync(t *testing.T) {
 	if err := e.write(noop); err != nil {
 		t.Fatal(err)
 	}
-	eq(t, e.c.take(), []string{"renew", "tx"})
+	eq(t, e.c.take(), []string{"acquire", "changed", "tx", "release"})
 }
 
 func TestNotWriter(t *testing.T) {
@@ -214,7 +217,7 @@ func TestFnErrorIsNotReplicated(t *testing.T) {
 	if err := e.write(func(context.Context, store.Tx) error { return boom }); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
-	eq(t, e.c.take(), []string{"renew", "tx"})
+	eq(t, e.c.take(), []string{"acquire", "changed", "tx", "release"})
 }
 
 // 복제에 실패하면 REPLICATION_FAILED 이다. 이후 쓰기는 바꾼 것이 없어도 복제를 다시 시도한다.
@@ -228,6 +231,9 @@ func TestReplicationFailureThenRetry(t *testing.T) {
 	if e.repo.Status().ReplicationOK {
 		t.Fatal("복제에 실패했는데 ReplicationOK")
 	}
+	if !e.repo.Status().Writer {
+		t.Fatal("복제하지 못한 변경이 있는데 권한을 반납했다")
+	}
 	e.c.take()
 
 	e.rep.syncErr = nil
@@ -235,7 +241,7 @@ func TestReplicationFailureThenRetry(t *testing.T) {
 	if err := e.write(noop); err != nil {
 		t.Fatal(err)
 	}
-	eq(t, e.c.take(), []string{"renew", "tx", "sync", "maintain"})
+	eq(t, e.c.take(), []string{"renew", "tx", "sync", "maintain", "release"})
 	if !e.repo.Status().ReplicationOK {
 		t.Fatal("복제에 성공했는데 ReplicationOK 가 아니다")
 	}
@@ -244,7 +250,6 @@ func TestReplicationFailureThenRetry(t *testing.T) {
 // 권한을 얻은 뒤 복제본이 바뀌었으면 복원부터 다시 한다.
 func TestReplicaChangedAfterAcquire(t *testing.T) {
 	e := newEnv(t, true)
-	e.lease.held = false // 이전에 권한이 없었다
 	e.rep.changed = true
 	if err := e.write(noop); err != nil {
 		t.Fatal(err)
@@ -252,13 +257,14 @@ func TestReplicaChangedAfterAcquire(t *testing.T) {
 	eq(t, e.c.take(), []string{
 		"acquire", "changed",
 		"replica-close-discard", "store-close", "restore", "open-store", "start", // 올리지 않고 닫은 뒤 다시 복원
-		"tx", "sync", "maintain",
+		"tx", "sync", "maintain", "release",
 	})
 }
 
 // 권한을 잃으면 올리지 않고 닫은 뒤 다시 복원하고, 쓰기는 NOT_WRITER 이다.
 func TestLeaseLost(t *testing.T) {
 	e := newEnv(t, true)
+	holdLease(t, e) // 복제에 실패해 권한을 쥔 상태
 	e.lease.renewErr = replica.ErrLost
 	err := e.write(noop)
 	if !errors.Is(err, model.ErrNotWriter) {
@@ -270,8 +276,20 @@ func TestLeaseLost(t *testing.T) {
 	}
 }
 
+// holdLease 는 복제에 실패시켜 권한을 쥔 채로 만든다.
+func holdLease(t *testing.T, e *env) {
+	t.Helper()
+	e.rep.syncErr = errors.New("gcs down")
+	if err := e.write(noop); model.CodeOf(err) != model.CodeReplicationFailed {
+		t.Fatalf("err = %v, want REPLICATION_FAILED", err)
+	}
+	e.rep.syncErr = nil
+	e.c.take()
+}
+
 func TestCloseAsWriterFlushesAndReleases(t *testing.T) {
 	e := newEnv(t, true)
+	holdLease(t, e)
 	if err := e.repo.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -290,48 +308,4 @@ func TestCloseWithoutLeaseWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	eq(t, e.c.take(), []string{"replica-close-discard", "store-close"})
-}
-
-// 갱신은 GCS 쓰기 작업이므로 남은 시간이 기준 이하일 때만 한다.
-func TestRenewOnlyWhenLeaseIsRunningOut(t *testing.T) {
-	c := &calls{}
-	e := &env{c: c, rep: &fakeRep{c: c}, lease: &fakeLease{c: c, grant: true}, st: &fakeStore{c: c, changed: true}}
-	repo, err := Open(context.Background(), Config{DBPath: filepath.Join(t.TempDir(), "d", "licnt.db"), RenewBelow: 30 * time.Second}, Deps{
-		OpenStore: func(context.Context, string) (store.Store, error) { return e.st, nil },
-		Replica:   e.rep,
-		Lease:     e.lease,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.repo = repo
-	c.take()
-
-	count := func(name string) int {
-		n := 0
-		for _, s := range c.take() {
-			if s == name {
-				n++
-			}
-		}
-		return n
-	}
-
-	e.lease.remaining = time.Minute // 충분히 남았다
-	for range 3 {
-		if err := e.write(noop); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if n := count("renew"); n != 0 {
-		t.Fatalf("충분히 남았는데 %d 번 갱신했다", n)
-	}
-
-	e.lease.remaining = 20 * time.Second // 기준 이하
-	if err := e.write(noop); err != nil {
-		t.Fatal(err)
-	}
-	if n := count("renew"); n != 1 {
-		t.Fatalf("기준 이하에서 갱신 횟수 = %d, want 1", n)
-	}
 }

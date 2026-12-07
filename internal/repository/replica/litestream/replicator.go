@@ -234,7 +234,14 @@ func (r *Replicator) Sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return db.SyncAndWait(ctx)
+	if err := db.SyncAndWait(ctx); err != nil {
+		return err
+	}
+	// 내가 올린 위치를 기억한다. (Changed 가 내 변경을 다른 인스턴스의 것으로 보지 않게 함)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.restored = db.Replica.Pos().TXID
+	return nil
 }
 
 // Maintain 은 압축 주기가 되었으면 L1 로 압축하고, 스냅샷이 오래되었으면 새로 만들고 보관 기간이 지난 것을 정리한다.
