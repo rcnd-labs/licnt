@@ -38,7 +38,7 @@ func (q *queries) SelectSeries(ctx context.Context, qry model.Query) ([]model.Ho
 	}
 	out := make([]model.HourRow, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, model.HourRow{Hour: time.Unix(r.Hour, 0).UTC(), Count: model.Count{Views: r.Views, Visits: r.Visits}})
+		out = append(out, model.HourRow{Hour: time.Unix(r.Hour, 0).UTC(), Views: r.Views, Visits: r.Visits})
 	}
 	return out, nil
 }

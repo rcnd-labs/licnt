@@ -75,8 +75,7 @@ func (h *Collect) parseHitReq(w http.ResponseWriter, r *http.Request) (model.Hit
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, h.maxBody))
 	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return model.HitReq{}, model.NewError(model.CodePayloadTooLarge, "payload too large", err)
 		}
 		return model.HitReq{}, model.NewError(model.CodeBadRequest, "cannot read body", err)
