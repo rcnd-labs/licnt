@@ -12,11 +12,11 @@ import (
 )
 
 type fakeCollector struct {
-	got []model.HitInput
+	got []model.HitReq
 	err error
 }
 
-func (f *fakeCollector) Record(_ context.Context, in model.HitInput) error {
+func (f *fakeCollector) Record(_ context.Context, in model.HitReq) error {
 	f.got = append(f.got, in)
 	return f.err
 }
@@ -82,7 +82,7 @@ func TestCountHitGet(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/gif" || !strings.HasPrefix(rec.Body.String(), "GIF89a") {
 		t.Fatalf("status=%d type=%q", rec.Code, rec.Header().Get("Content-Type"))
 	}
-	if len(c.got) != 1 || c.got[0] != (model.HitInput{SiteCode: "abc", Path: "/a?x", Event: true}) {
+	if len(c.got) != 1 || c.got[0] != (model.HitReq{SiteCode: "abc", Path: "/a?x", Event: true}) {
 		t.Fatalf("받은 히트 = %+v", c.got)
 	}
 	if rec.Header().Get("Access-Control-Allow-Origin") != "*" || rec.Header().Get("Cache-Control") != "no-store" {
@@ -97,7 +97,7 @@ func TestCountHitPost(t *testing.T) {
 		if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
 			t.Fatalf("%s: status=%d body=%q", name, rec.Code, rec.Body)
 		}
-		if len(c.got) != 1 || c.got[0] != (model.HitInput{SiteCode: "abc", Path: "/b"}) {
+		if len(c.got) != 1 || c.got[0] != (model.HitReq{SiteCode: "abc", Path: "/b"}) {
 			t.Fatalf("%s: 받은 히트 = %+v", name, c.got)
 		}
 	}

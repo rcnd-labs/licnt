@@ -111,7 +111,7 @@ func ensureTestSite(ctx context.Context, conf *config.ConfigVo, repo *repository
 		return nil
 	}
 	err := repo.Read(ctx, func(ctx context.Context, rd store.Reader) error {
-		_, err := rd.SiteByCode(ctx, conf.TestSiteCode)
+		_, err := rd.GetSiteByCode(ctx, conf.TestSiteCode)
 		return err
 	})
 	if err == nil {
@@ -121,7 +121,7 @@ func ensureTestSite(ctx context.Context, conf *config.ConfigVo, repo *repository
 		return fmt.Errorf("runner: find test site: %w", err)
 	}
 	err = repo.Write(ctx, func(ctx context.Context, tx store.Tx) error {
-		return tx.SaveSite(ctx, model.Site{
+		return tx.UpsertSite(ctx, model.Site{
 			SiteID: "site-" + conf.TestSiteCode, SiteCode: conf.TestSiteCode, Name: conf.TestSiteName,
 			Domain: conf.TestSiteDomain, Timezone: config.DefaultTestSiteTimeZone,
 			CounterEnabled: true, CreatedAt: time.Now().UTC(),

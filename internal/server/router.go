@@ -14,7 +14,7 @@ const DefaultMaxBodyBytes = 4096
 
 // Collector 는 수집 요청의 히트를 받는다. *hit.Recorder 가 구현한다.
 type Collector interface {
-	Record(ctx context.Context, in model.HitInput) error
+	Record(ctx context.Context, in model.HitReq) error
 }
 
 // Deps 는 server 가 쓰는 의존성이다.

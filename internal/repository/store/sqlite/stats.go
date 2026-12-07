@@ -26,8 +26,8 @@ type hourRow struct {
 	Visits int64 `db:"visits"`
 }
 
-// Series 는 [From, To) 의 시간 단위 집계를 시간 순으로 읽는다.
-func (q *queries) Series(ctx context.Context, qry model.Query) ([]model.HourRow, error) {
+// SelectSeries 는 [From, To) 의 시간 단위 집계를 시간 순으로 읽는다.
+func (q *queries) SelectSeries(ctx context.Context, qry model.Query) ([]model.HourRow, error) {
 	rows, err := dbs.Select[hourRow](ctx, q.db, `
 		SELECT hour, views, visits FROM page_stat
 		WHERE site_id = :site AND path = :path AND is_event = :ev AND hour >= :from AND hour < :to
@@ -48,8 +48,8 @@ type countRow struct {
 	Visits int64 `db:"visits"`
 }
 
-// Total 은 누적 카운터를 읽는다. 행이 없으면 0 이다.
-func (q *queries) Total(ctx context.Context, siteID, path string) (model.Count, error) {
+// GetTotal 은 누적 카운터를 읽는다. 행이 없으면 0 이다.
+func (q *queries) GetTotal(ctx context.Context, siteID, path string) (model.Count, error) {
 	r, err := dbs.SelectOne[countRow](ctx, q.db, `SELECT views, visits FROM total_counter WHERE site_id = :site AND path = :path`,
 		dbs.P{"site": siteID, "path": path})
 	if errors.Is(err, dbs.ErrNotFound) {
@@ -61,8 +61,8 @@ func (q *queries) Total(ctx context.Context, siteID, path string) (model.Count, 
 	return model.Count{Views: r.Views, Visits: r.Visits}, nil
 }
 
-// Apply 는 집계를 더한다. 같은 키가 있으면 값을 합친다.
-func (q *queries) Apply(ctx context.Context, d model.Delta) error {
+// ApplyDelta 는 집계를 더한다. 같은 키가 있으면 값을 합친다.
+func (q *queries) ApplyDelta(ctx context.Context, d model.Delta) error {
 	for k, c := range d.Pages {
 		if _, err := dbs.Exec(ctx, q.db, `
 			INSERT INTO page_stat (site_id, path, is_event, hour, views, visits) VALUES (:site, :path, :ev, :hour, :views, :visits)

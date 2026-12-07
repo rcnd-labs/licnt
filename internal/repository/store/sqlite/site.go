@@ -31,6 +31,19 @@ type siteRow struct {
 const siteColumns = `site_id, site_code, name, domain, timezone, retention_days, counter_enabled,
 	restrict_domain, exclude_localhost, excluded_ips, created_at`
 
+// 컴파일할 때 이어 붙는 상수이다. 실행 중에 문자열을 더하지 않는다.
+const (
+	selectSite = `SELECT ` + siteColumns + ` FROM site`
+	upsertSite = `INSERT INTO site (` + siteColumns + `)
+		VALUES (:site_id, :site_code, :name, :domain, :timezone, :retention_days, :counter_enabled,
+		        :restrict_domain, :exclude_localhost, :excluded_ips, :created_at)
+		ON CONFLICT(site_id) DO UPDATE SET
+		    site_code = excluded.site_code, name = excluded.name, domain = excluded.domain,
+		    timezone = excluded.timezone, retention_days = excluded.retention_days,
+		    counter_enabled = excluded.counter_enabled, restrict_domain = excluded.restrict_domain,
+		    exclude_localhost = excluded.exclude_localhost, excluded_ips = excluded.excluded_ips`
+)
+
 func b2i(b bool) int {
 	if b {
 		return 1
@@ -50,8 +63,13 @@ func (r siteRow) site() (model.Site, error) {
 	}, nil
 }
 
-func (q *queries) siteBy(ctx context.Context, where string, arg dbs.P) (model.Site, error) {
-	row, err := dbs.SelectOne[siteRow](ctx, q.db, `SELECT `+siteColumns+` FROM site WHERE `+where, arg)
+// siteBy 는 조건(상수 문자열)에 맞는 사이트 하나를 읽는다. 값은 arg 로만 넘긴다.
+func (q *queries) siteBy(ctx context.Context, cond string, arg dbs.P) (model.Site, error) {
+	sqlText, params, err := dbs.NewSQLBuilder(selectSite).Where(cond, arg).Build()
+	if err != nil {
+		return model.Site{}, err
+	}
+	row, err := dbs.SelectOne[siteRow](ctx, q.db, sqlText, params)
 	if errors.Is(err, dbs.ErrNotFound) {
 		return model.Site{}, model.ErrSiteNotFound
 	}
@@ -61,19 +79,23 @@ func (q *queries) siteBy(ctx context.Context, where string, arg dbs.P) (model.Si
 	return row.site()
 }
 
-// Site 는 사이트 ID 로 사이트를 읽는다.
-func (q *queries) Site(ctx context.Context, siteID string) (model.Site, error) {
+// GetSite 는 사이트 ID 로 사이트를 읽는다.
+func (q *queries) GetSite(ctx context.Context, siteID string) (model.Site, error) {
 	return q.siteBy(ctx, `site_id = :id`, dbs.P{"id": siteID})
 }
 
-// SiteByCode 는 사이트 코드로 사이트를 읽는다.
-func (q *queries) SiteByCode(ctx context.Context, code string) (model.Site, error) {
+// GetSiteByCode 는 사이트 코드로 사이트를 읽는다.
+func (q *queries) GetSiteByCode(ctx context.Context, code string) (model.Site, error) {
 	return q.siteBy(ctx, `site_code = :code`, dbs.P{"code": code})
 }
 
-// Sites 는 모든 사이트를 만든 순서로 읽는다.
-func (q *queries) Sites(ctx context.Context) ([]model.Site, error) {
-	rows, err := dbs.Select[siteRow](ctx, q.db, `SELECT `+siteColumns+` FROM site ORDER BY created_at, site_id`, nil)
+// SelectSites 는 모든 사이트를 만든 순서로 읽는다.
+func (q *queries) SelectSites(ctx context.Context) ([]model.Site, error) {
+	sqlText, params, err := dbs.NewSQLBuilder(selectSite).OrderBy("created_at, site_id").Build()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := dbs.Select[siteRow](ctx, q.db, sqlText, params)
 	if err != nil {
 		return nil, err
 	}
@@ -88,8 +110,8 @@ func (q *queries) Sites(ctx context.Context) ([]model.Site, error) {
 	return out, nil
 }
 
-// SaveSite 는 사이트를 만들거나 바꾼다.
-func (q *queries) SaveSite(ctx context.Context, s model.Site) error {
+// UpsertSite 는 사이트를 만들거나 바꾼다.
+func (q *queries) UpsertSite(ctx context.Context, s model.Site) error {
 	ips := s.ExcludedIPs
 	if ips == nil {
 		ips = []string{}
@@ -98,15 +120,7 @@ func (q *queries) SaveSite(ctx context.Context, s model.Site) error {
 	if err != nil {
 		return err
 	}
-	_, err = dbs.Exec(ctx, q.db, `
-		INSERT INTO site (`+siteColumns+`)
-		VALUES (:site_id, :site_code, :name, :domain, :timezone, :retention_days, :counter_enabled,
-		        :restrict_domain, :exclude_localhost, :excluded_ips, :created_at)
-		ON CONFLICT(site_id) DO UPDATE SET
-		    site_code = excluded.site_code, name = excluded.name, domain = excluded.domain,
-		    timezone = excluded.timezone, retention_days = excluded.retention_days,
-		    counter_enabled = excluded.counter_enabled, restrict_domain = excluded.restrict_domain,
-		    exclude_localhost = excluded.exclude_localhost, excluded_ips = excluded.excluded_ips`,
+	_, err = dbs.Exec(ctx, q.db, upsertSite,
 		siteRow{
 			SiteID: s.SiteID, SiteCode: s.SiteCode, Name: s.Name, Domain: s.Domain, Timezone: s.Timezone,
 			RetentionDays: s.RetentionDays, CounterEnabled: b2i(s.CounterEnabled), RestrictDomain: b2i(s.RestrictDomain),

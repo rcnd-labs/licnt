@@ -101,7 +101,7 @@ func (h *Recorder) site(ctx context.Context, code string) (model.Site, error) {
 		return s, nil
 	}
 	err := h.repo.Read(ctx, func(ctx context.Context, rd store.Reader) (err error) {
-		s, err = rd.SiteByCode(ctx, code)
+		s, err = rd.GetSiteByCode(ctx, code)
 		return err
 	})
 	if err != nil {
@@ -115,7 +115,7 @@ func (h *Recorder) site(ctx context.Context, code string) (model.Site, error) {
 
 // Record 는 히트 하나를 검증해 버퍼에 더한다. 플러시 조건을 만족하면 이 요청이 플러시를 수행한다.
 // 플러시에 실패해도 히트는 버퍼에 있으므로 오류를 돌려주지 않는다.
-func (h *Recorder) Record(ctx context.Context, in model.HitInput) error {
+func (h *Recorder) Record(ctx context.Context, in model.HitReq) error {
 	if in.SiteCode == "" {
 		return badRequest("site_code is required")
 	}
@@ -182,7 +182,7 @@ func (h *Recorder) flush(ctx context.Context, detach bool) error {
 		}
 		deleted = 0
 		for id := range siteIDs(delta) {
-			if _, err := tx.Site(ctx, id); errors.Is(err, model.ErrSiteNotFound) {
+			if _, err := tx.GetSite(ctx, id); errors.Is(err, model.ErrSiteNotFound) {
 				dropSite(delta, id) // 삭제된 사이트의 히트는 반영하지 않는다
 				deleted++
 			} else if err != nil {
@@ -192,7 +192,7 @@ func (h *Recorder) flush(ctx context.Context, detach bool) error {
 		if delta.IsEmpty() {
 			return nil
 		}
-		return tx.Apply(ctx, delta)
+		return tx.ApplyDelta(ctx, delta)
 	})
 
 	h.mu.Lock()

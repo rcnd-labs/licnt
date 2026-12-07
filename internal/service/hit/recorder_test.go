@@ -56,7 +56,7 @@ func (r *fakeRepo) Write(ctx context.Context, fn func(context.Context, store.Tx)
 
 type fakeTx struct{ r *fakeRepo }
 
-func (t fakeTx) Site(_ context.Context, id string) (model.Site, error) {
+func (t fakeTx) GetSite(_ context.Context, id string) (model.Site, error) {
 	for _, s := range t.r.sites {
 		if s.SiteID == id {
 			return s, nil
@@ -64,19 +64,19 @@ func (t fakeTx) Site(_ context.Context, id string) (model.Site, error) {
 	}
 	return model.Site{}, model.ErrSiteNotFound
 }
-func (t fakeTx) SiteByCode(_ context.Context, code string) (model.Site, error) {
+func (t fakeTx) GetSiteByCode(_ context.Context, code string) (model.Site, error) {
 	if s, ok := t.r.sites[code]; ok {
 		return s, nil
 	}
 	return model.Site{}, model.ErrSiteNotFound
 }
-func (t fakeTx) Sites(context.Context) ([]model.Site, error)                  { return nil, nil }
-func (t fakeTx) SaveSite(context.Context, model.Site) error                   { return nil }
-func (t fakeTx) Series(context.Context, model.Query) ([]model.HourRow, error) { return nil, nil }
-func (t fakeTx) Total(_ context.Context, id, p string) (model.Count, error) {
+func (t fakeTx) SelectSites(context.Context) ([]model.Site, error)                  { return nil, nil }
+func (t fakeTx) UpsertSite(context.Context, model.Site) error                       { return nil }
+func (t fakeTx) SelectSeries(context.Context, model.Query) ([]model.HourRow, error) { return nil, nil }
+func (t fakeTx) GetTotal(_ context.Context, id, p string) (model.Count, error) {
 	return t.r.totals[model.TotalKey{SiteID: id, Path: p}], nil
 }
-func (t fakeTx) Apply(_ context.Context, d model.Delta) error {
+func (t fakeTx) ApplyDelta(_ context.Context, d model.Delta) error {
 	for k, c := range d.Pages {
 		v := t.r.pages[k]
 		v.Views += c.Views
@@ -107,7 +107,7 @@ func newRec(t *testing.T, repo *fakeRepo, mod func(*Options)) (*Recorder, *clock
 
 func rec(t *testing.T, h *Recorder, path string, event bool) {
 	t.Helper()
-	if err := h.Record(context.Background(), model.HitInput{SiteCode: "code1", Path: path, Event: event}); err != nil {
+	if err := h.Record(context.Background(), model.HitReq{SiteCode: "code1", Path: path, Event: event}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -117,13 +117,13 @@ func hour(tm time.Time) int64 { return tm.UTC().Truncate(time.Hour).Unix() }
 func TestRecordValidation(t *testing.T) {
 	h, _ := newRec(t, newFakeRepo(site), nil)
 	ctx := context.Background()
-	if err := h.Record(ctx, model.HitInput{Path: "/a"}); model.CodeOf(err) != model.CodeBadRequest {
+	if err := h.Record(ctx, model.HitReq{Path: "/a"}); model.CodeOf(err) != model.CodeBadRequest {
 		t.Fatalf("사이트 코드 없음: %v", err)
 	}
-	if err := h.Record(ctx, model.HitInput{SiteCode: "code1"}); model.CodeOf(err) != model.CodeBadRequest {
+	if err := h.Record(ctx, model.HitReq{SiteCode: "code1"}); model.CodeOf(err) != model.CodeBadRequest {
 		t.Fatalf("경로 없음: %v", err)
 	}
-	if err := h.Record(ctx, model.HitInput{SiteCode: "none", Path: "/a"}); !errors.Is(err, model.ErrSiteNotFound) {
+	if err := h.Record(ctx, model.HitReq{SiteCode: "none", Path: "/a"}); !errors.Is(err, model.ErrSiteNotFound) {
 		t.Fatalf("없는 사이트: %v", err)
 	}
 }
@@ -305,7 +305,7 @@ func TestDeletedSiteIsNotApplied(t *testing.T) {
 	repo := newFakeRepo(site, model.Site{SiteID: "s2", SiteCode: "code2"})
 	h, _ := newRec(t, repo, nil)
 	rec(t, h, "/a", false)
-	if err := h.Record(context.Background(), model.HitInput{SiteCode: "code2", Path: "/b"}); err != nil {
+	if err := h.Record(context.Background(), model.HitReq{SiteCode: "code2", Path: "/b"}); err != nil {
 		t.Fatal(err)
 	}
 	delete(repo.sites, "code2") // 플러시 전에 사이트가 삭제됐다
@@ -332,7 +332,7 @@ func TestConcurrentRecord(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range 100 {
-				if err := h.Record(context.Background(), model.HitInput{SiteCode: "code1", Path: "/a"}); err != nil {
+				if err := h.Record(context.Background(), model.HitReq{SiteCode: "code1", Path: "/a"}); err != nil {
 					t.Error(err)
 					return
 				}

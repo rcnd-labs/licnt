@@ -66,11 +66,11 @@ func total(t *testing.T, r *Runner, path string) int64 {
 	t.Helper()
 	var c model.Count
 	err := r.repo.Read(context.Background(), func(ctx context.Context, rd store.Reader) error {
-		site, err := rd.SiteByCode(ctx, "t")
+		site, err := rd.GetSiteByCode(ctx, "t")
 		if err != nil {
 			return err
 		}
-		c, err = rd.Total(ctx, site.SiteID, path)
+		c, err = rd.GetTotal(ctx, site.SiteID, path)
 		return err
 	})
 	if err != nil {
@@ -167,7 +167,7 @@ func TestTestSiteNotCreatedInProd(t *testing.T) {
 	}
 	t.Cleanup(func() { r.Finalize(context.Background()) })
 	err := r.repo.Read(context.Background(), func(ctx context.Context, rd store.Reader) error {
-		_, err := rd.SiteByCode(ctx, "t")
+		_, err := rd.GetSiteByCode(ctx, "t")
 		return err
 	})
 	if err == nil {

@@ -9,25 +9,25 @@ import (
 
 // SiteReader 는 사이트를 읽는다. 없는 사이트는 model.ErrSiteNotFound 이다.
 type SiteReader interface {
-	Site(ctx context.Context, siteID string) (model.Site, error)
-	SiteByCode(ctx context.Context, code string) (model.Site, error)
-	Sites(ctx context.Context) ([]model.Site, error)
+	GetSite(ctx context.Context, siteID string) (model.Site, error)
+	GetSiteByCode(ctx context.Context, code string) (model.Site, error)
+	SelectSites(ctx context.Context) ([]model.Site, error)
 }
 
 // SiteWriter 는 사이트를 쓴다.
 type SiteWriter interface {
-	SaveSite(ctx context.Context, s model.Site) error
+	UpsertSite(ctx context.Context, s model.Site) error
 }
 
 // StatsReader 는 집계를 읽는다.
 type StatsReader interface {
-	Series(ctx context.Context, q model.Query) ([]model.HourRow, error)
-	Total(ctx context.Context, siteID, path string) (model.Count, error)
+	SelectSeries(ctx context.Context, q model.Query) ([]model.HourRow, error)
+	GetTotal(ctx context.Context, siteID, path string) (model.Count, error)
 }
 
 // StatsWriter 는 집계를 쓴다.
 type StatsWriter interface {
-	Apply(ctx context.Context, d model.Delta) error
+	ApplyDelta(ctx context.Context, d model.Delta) error
 }
 
 // Reader 는 쓰기 메서드가 없는 읽기 전용 접근이다.

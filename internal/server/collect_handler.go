@@ -38,25 +38,25 @@ func (h *handlers) countPreflight(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func parseHit(w http.ResponseWriter, r *http.Request, maxBody int64) (model.HitInput, error) {
+func parseHitReq(w http.ResponseWriter, r *http.Request, maxBody int64) (model.HitReq, error) {
 	if r.Method == http.MethodGet {
 		q := r.URL.Query()
 		ev, _ := strconv.ParseBool(q.Get("event"))
-		return model.HitInput{SiteCode: q.Get("site_code"), Path: q.Get("path"), Event: ev}, nil
+		return model.HitReq{SiteCode: q.Get("site_code"), Path: q.Get("path"), Event: ev}, nil
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			return model.HitInput{}, model.NewError(model.CodePayloadTooLarge, "payload too large", err)
+			return model.HitReq{}, model.NewError(model.CodePayloadTooLarge, "payload too large", err)
 		}
-		return model.HitInput{}, model.NewError(model.CodeBadRequest, "cannot read body", err)
+		return model.HitReq{}, model.NewError(model.CodeBadRequest, "cannot read body", err)
 	}
 	var b hitBody
 	if err := json.Unmarshal(body, &b); err != nil {
-		return model.HitInput{}, model.NewError(model.CodeBadRequest, "invalid json", err)
+		return model.HitReq{}, model.NewError(model.CodeBadRequest, "invalid json", err)
 	}
-	return model.HitInput{SiteCode: b.SiteCode, Path: b.Path, Event: b.Event}, nil
+	return model.HitReq{SiteCode: b.SiteCode, Path: b.Path, Event: b.Event}, nil
 }
 
 // countHit 은 히트 수집(CountHit)에 응답한다. 오류는 본문 없이 상태 코드로만 알린다.
@@ -64,7 +64,7 @@ func parseHit(w http.ResponseWriter, r *http.Request, maxBody int64) (model.HitI
 func (h *handlers) countHit(w http.ResponseWriter, r *http.Request) {
 	setCORS(w)
 	w.Header().Set("Cache-Control", "no-store")
-	in, err := parseHit(w, r, h.maxBody)
+	in, err := parseHitReq(w, r, h.maxBody)
 	if err == nil {
 		err = h.collector.Record(r.Context(), in)
 	}
@@ -77,5 +77,6 @@ func (h *handlers) countHit(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(pixel)
 		return
 	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
