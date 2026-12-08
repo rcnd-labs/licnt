@@ -133,7 +133,7 @@ func (q *queries) SelectPaths(ctx context.Context, qry model.Query) ([]model.Pat
 	}
 	out := make([]model.PathRow, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, model.PathRow{Path: r.Path, Count: model.Count{Views: r.Views, Visits: r.Visits}})
+		out = append(out, model.PathRow{Path: r.Path, Views: r.Views, Visits: r.Visits})
 	}
 	return out, nil
 }
@@ -156,7 +156,7 @@ func (q *queries) SelectDimension(ctx context.Context, qry model.DimQuery) ([]mo
 	}
 	out := make([]model.ValueRow, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, model.ValueRow{Value: r.Value, Count: model.Count{Views: r.Views, Visits: r.Visits}})
+		out = append(out, model.ValueRow{Value: r.Value, Views: r.Views, Visits: r.Visits})
 	}
 	return out, nil
 }
