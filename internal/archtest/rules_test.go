@@ -82,8 +82,8 @@ func importViolation(pkg, imp string) string {
 	}
 	switch {
 	case under(pkg, "cmd"):
-		if slices.Contains(implementations, target) && !under(pkg, "cmd/licnt-tool") {
-			return "구현 패키지는 runner 와 cmd/licnt-tool 만 import 합니다"
+		if slices.Contains(implementations, target) && !under(pkg, "cmd/licnt-tool") && !under(pkg, "cmd/licnt-load") {
+			return "구현 패키지는 runner, cmd/licnt-tool, cmd/licnt-load 만 import 합니다"
 		}
 		return ""
 	case pkg == "internal/runner":
