@@ -183,7 +183,7 @@ func (q *queries) SelectPageRows(ctx context.Context, qry model.Query) ([]model.
 	out := make([]model.PageRow, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, model.PageRow{Path: r.Path, IsEvent: r.IsEvent != 0, Hour: time.Unix(r.Hour, 0).UTC(),
-			Count: model.Count{Views: r.Views, Visits: r.Visits}})
+			Views: r.Views, Visits: r.Visits})
 	}
 	return out, nil
 }
