@@ -49,6 +49,9 @@ func normalize(raw string, event bool) (string, error) {
 	return truncate(raw, MaxPathRunes), nil
 }
 
+// NormalizePath 는 조회 조건의 페이지 경로를 수집과 같은 규칙으로 바꾼다.
+func NormalizePath(raw string) (string, error) { return normalize(raw, false) }
+
 func truncate(s string, maxRunes int) string {
 	if utf8.RuneCountInString(s) <= maxRunes {
 		return s

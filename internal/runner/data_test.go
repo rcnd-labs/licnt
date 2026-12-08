@@ -29,7 +29,6 @@ func dataConf(t *testing.T, replicaDir string) *config.ConfigVo {
 		HitBufferMaxHits:    10000,
 		HitFlushTimeout:     10 * time.Second,
 		CollectMaxBodyBytes: 4096,
-		TestSiteCode:        "t",
 	}
 	// 인스턴스마다 달라야 한다. 실제 실행에서는 apps 가 만들어 준 값이 들어온다.
 	conf.InstanceID = fmt.Sprintf("test-%d", testInstanceSeq.Add(1))
@@ -38,6 +37,23 @@ func dataConf(t *testing.T, replicaDir string) *config.ConfigVo {
 
 var testInstanceSeq atomic.Int64
 
+// addSite 는 그 코드의 사이트가 없으면 만든다.
+func addSite(t *testing.T, r *Runner, code string) {
+	t.Helper()
+	err := r.repo.Read(context.Background(), func(ctx context.Context, rd store.Reader) error {
+		_, err := rd.GetSiteByCode(ctx, code)
+		return err
+	})
+	if err == nil {
+		return
+	}
+	if err := r.repo.Write(context.Background(), func(ctx context.Context, tx store.Tx) error {
+		return tx.UpsertSite(ctx, model.Site{SiteID: "site-" + code, SiteCode: code, Name: code, Timezone: "UTC", CreatedAt: time.Now()})
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func startData(t *testing.T, conf *config.ConfigVo) (*Runner, string) {
 	t.Helper()
 	r := New()
@@ -45,7 +61,10 @@ func startData(t *testing.T, conf *config.ConfigVo) (*Runner, string) {
 	if err := r.assembleData(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	r.assemble(conf)
+	addSite(t, r, "t")
+	if err := r.assemble(conf); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -153,24 +172,6 @@ func TestStartupFailsWhenReplicaIsDamaged(t *testing.T) {
 	if err := r.assembleData(context.Background()); err == nil {
 		r.Finalize(context.Background())
 		t.Fatal("손상된 복제본인데 시작했다")
-	}
-}
-
-func TestTestSiteNotCreatedInProd(t *testing.T) {
-	conf := dataConf(t, t.TempDir())
-	conf.Stage = "prod"
-	r := New()
-	r.conf = conf
-	if err := r.assembleData(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { r.Finalize(context.Background()) })
-	err := r.repo.Read(context.Background(), func(ctx context.Context, rd store.Reader) error {
-		_, err := rd.GetSiteByCode(ctx, "t")
-		return err
-	})
-	if err == nil {
-		t.Fatal("운영 stage 인데 시험 사이트가 만들어졌다")
 	}
 }
 

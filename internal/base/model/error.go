@@ -9,6 +9,8 @@ type Code string
 // 오류 코드.
 const (
 	CodeBadRequest        Code = "BAD_REQUEST"
+	CodeUnauthorized      Code = "UNAUTHORIZED"
+	CodePermissionDenied  Code = "PERMISSION_DENIED"
 	CodeSiteNotFound      Code = "SITE_NOT_FOUND"
 	CodePayloadTooLarge   Code = "PAYLOAD_TOO_LARGE"
 	CodeRateLimited       Code = "RATE_LIMITED"

@@ -15,6 +15,10 @@ func StatusOf(err error) int {
 	switch model.CodeOf(err) {
 	case model.CodeBadRequest:
 		return http.StatusBadRequest
+	case model.CodeUnauthorized:
+		return http.StatusUnauthorized
+	case model.CodePermissionDenied:
+		return http.StatusForbidden
 	case model.CodeSiteNotFound:
 		return http.StatusNotFound
 	case model.CodePayloadTooLarge:

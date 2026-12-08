@@ -15,7 +15,9 @@ import (
 func start(t *testing.T, ctx context.Context, handler http.Handler) (*Runner, string) {
 	t.Helper()
 	r := New()
-	r.assemble(&config.ConfigVo{}) // Port 0 : 빈 포트
+	if err := r.assemble(&config.ConfigVo{}); err != nil { // Port 0 : 빈 포트
+		t.Fatal(err)
+	}
 	if handler != nil {
 		r.handler = handler
 	}
@@ -103,7 +105,9 @@ func TestRunFailsWhenPortInUse(t *testing.T) {
 	defer ln.Close()
 
 	r := New()
-	r.assemble(&config.ConfigVo{Port: ln.Addr().(*net.TCPAddr).Port})
+	if err := r.assemble(&config.ConfigVo{Port: ln.Addr().(*net.TCPAddr).Port}); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.Run(context.Background()); err == nil {
 		r.Finalize(context.Background())
 		t.Fatal("want listen error")

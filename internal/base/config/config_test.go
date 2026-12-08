@@ -20,7 +20,7 @@ func TestLoadDefaults(t *testing.T) {
 		conf.HitFlushMaxHits != DefaultFlushMaxHits || conf.CollectMaxBodyBytes != DefaultMaxBodyBytes {
 		t.Fatalf("기본값이 다르다: %+v", conf)
 	}
-	if conf.StorePath == "" || conf.ReplicaURL != "" || conf.TestSiteCode != "" {
+	if conf.StorePath == "" || conf.ReplicaURL != "" || conf.AdminPasswordHash != "" {
 		t.Fatalf("기본값이 다르다: %+v", conf)
 	}
 }
@@ -31,6 +31,7 @@ func valid() *ConfigVo {
 		ReplicaShutdownSync: time.Second, LeaseTTL: time.Second, HitFlushInterval: time.Second, HitFlushTimeout: time.Second,
 		HitFlushMaxHits: 10, HitBufferMaxHits: 100, CollectMaxBodyBytes: 100,
 		SessionTTL: time.Hour, SaltRotation: time.Hour, ScriptMaxAge: time.Hour, MaxPathsPerSite: 10,
+		AdminSessionTTL: time.Hour, CounterCacheMaxAge: time.Minute, DefaultRetentionDays: 730,
 	}
 }
 
@@ -52,6 +53,12 @@ func TestValidate(t *testing.T) {
 		"운영인데 요청 제한 없음":     func(c *ConfigVo) { c.Stage, c.ReplicaURL = apps.StageTypeProd, "gs://b/p" },
 		"본문 상한 0":           func(c *ConfigVo) { c.CollectMaxBodyBytes = 0 },
 		"운영인데 복제본 없음":       func(c *ConfigVo) { c.Stage = apps.StageTypeProd },
+		"운영인데 관리자 비밀값 없음": func(c *ConfigVo) {
+			c.Stage, c.ReplicaURL, c.RateLimitPerMinute = apps.StageTypeProd, "gs://b/p", 120
+		},
+		"서비스 주소에 경로":    func(c *ConfigVo) { c.BaseURL = "https://a.example.com/x" },
+		"서비스 주소에 스킴 없음": func(c *ConfigVo) { c.BaseURL = "a.example.com" },
+		"기본 보관 일수 0":    func(c *ConfigVo) { c.DefaultRetentionDays = 0 },
 	} {
 		c := valid()
 		mod(c)
@@ -61,6 +68,7 @@ func TestValidate(t *testing.T) {
 	}
 	prod := valid()
 	prod.Stage, prod.ReplicaURL, prod.RateLimitPerMinute = apps.StageTypeProd, "gs://b/p", 120
+	prod.AdminPasswordHash, prod.AdminSessionKey = "h", "k"
 	if err := prod.validate(); err != nil {
 		t.Fatalf("운영 + 복제본: %v", err)
 	}

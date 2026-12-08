@@ -42,8 +42,12 @@ func rateLimit(limit int, clk clocks.Clock, clientIP func(*echo.Context) string)
 			if limit <= 0 || allow(clientIP(c)) {
 				return next(c)
 			}
-			c.Response().Header().Set("Access-Control-Allow-Origin", "*")
-			return c.NoContent(handlers.StatusOf(model.NewError(model.CodeRateLimited, "too many requests", nil)))
+			err := model.NewError(model.CodeRateLimited, "too many requests", nil)
+			if c.Request().URL.Path == "/count" { // 수집은 본문 없이 상태 코드만 응답한다
+				c.Response().Header().Set("Access-Control-Allow-Origin", "*")
+				return c.NoContent(handlers.StatusOf(err))
+			}
+			return handlers.WriteError(c, err)
 		}
 	}
 }

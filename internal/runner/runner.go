@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gtcheols/rcnd-common/apps"
@@ -17,7 +18,6 @@ import (
 
 	"github.com/gtcheols/rcnd-licnt/frontend"
 	"github.com/gtcheols/rcnd-licnt/internal/base/config"
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica/litestream"
@@ -25,7 +25,10 @@ import (
 	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/store/sqlite"
 	"github.com/gtcheols/rcnd-licnt/internal/server"
+	"github.com/gtcheols/rcnd-licnt/internal/service/admin"
+	"github.com/gtcheols/rcnd-licnt/internal/service/auth"
 	"github.com/gtcheols/rcnd-licnt/internal/service/hit"
+	"github.com/gtcheols/rcnd-licnt/internal/service/stats"
 )
 
 const readHeaderTimeout = 5 * time.Second
@@ -57,8 +60,7 @@ func (r *Runner) Prepare(ctx context.Context, base *apps.BaseAppConf) error {
 	if err := r.assembleData(ctx); err != nil {
 		return err
 	}
-	r.assemble(conf)
-	return nil
+	return r.assemble(conf)
 }
 
 // assembleData 는 복제 구현을 고르고 Repository 와 히트 서비스를 만든다.
@@ -88,7 +90,7 @@ func (r *Runner) assembleData(ctx context.Context) error {
 		SaltRotation:    r.conf.SaltRotation,
 		MaxPathsPerSite: r.conf.MaxPathsPerSite,
 	})
-	return ensureTestSite(ctx, r.conf, r.repo)
+	return nil
 }
 
 // newReplica 는 설정에 맞는 복제 구현과 작성 권한을 고른다. 복제본 URL 이 없으면 복제하지 않는다.
@@ -118,51 +120,33 @@ func newReplica(conf *config.ConfigVo) (replica.Replicator, replica.Lease, error
 	return rep, lease, nil
 }
 
-// ensureTestSite 는 시험 사이트 코드가 설정돼 있고 운영이 아니면 그 사이트를 만든다. 이미 있으면 건드리지 않는다.
-// 작성 권한이 없으면(다른 인스턴스가 쓰는 중) 만들지 않고 넘어간다. 시작을 막지 않는다.
-func ensureTestSite(ctx context.Context, conf *config.ConfigVo, repo *repository.Repository) error {
-	if conf.TestSiteCode == "" || conf.IsProd() {
-		return nil
-	}
-	err := repo.Read(ctx, func(ctx context.Context, rd store.Reader) error {
-		_, err := rd.GetSiteByCode(ctx, conf.TestSiteCode)
-		return err
-	})
-	if err == nil {
-		return nil
-	}
-	if !errors.Is(err, model.ErrSiteNotFound) {
-		return fmt.Errorf("runner: find test site: %w", err)
-	}
-	err = repo.Write(ctx, func(ctx context.Context, tx store.Tx) error {
-		return tx.UpsertSite(ctx, model.Site{
-			SiteID: "site-" + conf.TestSiteCode, SiteCode: conf.TestSiteCode, Name: conf.TestSiteName,
-			Domain: conf.TestSiteDomain, Timezone: config.DefaultTestSiteTimeZone,
-			CounterEnabled: true, CreatedAt: time.Now().UTC(),
-		})
-	})
-	if errors.Is(err, model.ErrNotWriter) {
-		logs.WarnContext(ctx, "test site not created, not the writer", "site_code", conf.TestSiteCode)
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("runner: create test site: %w", err)
-	}
-	logs.InfoContext(ctx, "test site ready", "site_code", conf.TestSiteCode)
-	return nil
-}
-
-func (r *Runner) assemble(conf *config.ConfigVo) {
+func (r *Runner) assemble(conf *config.ConfigVo) error {
 	r.conf = conf
+	trustForwarded := os.Getenv(envCloudRunService) != ""
+	authn, err := auth.New(auth.Options{
+		PasswordHash: conf.AdminPasswordHash, SessionKey: conf.AdminSessionKey, SessionTTL: conf.AdminSessionTTL,
+	})
+	if err != nil {
+		return err
+	}
+	if !authn.Enabled() {
+		logs.Warn("admin password is not set, login is disabled")
+	}
 	deps := server.Deps{
 		MaxBodyBytes:       conf.CollectMaxBodyBytes,
-		TrustForwarded:     os.Getenv(envCloudRunService) != "",
+		TrustForwarded:     trustForwarded,
 		RateLimitPerMinute: conf.RateLimitPerMinute,
 		Script:             frontend.CountScript(),
 		ScriptMaxAge:       conf.ScriptMaxAge,
+		Auth:               authn,
+		BaseURL:            conf.BaseURL,
+		SecureCookie:       trustForwarded || conf.IsProd() || strings.HasPrefix(conf.BaseURL, "https://"),
+		CounterMaxAge:      conf.CounterCacheMaxAge,
 	}
 	if r.hits != nil {
 		deps.Collector = r.hits
+		deps.Sites = admin.New(r.repo, r.hits, admin.Options{DefaultRetentionDays: conf.DefaultRetentionDays})
+		deps.Stats = stats.New(r.repo, r.hits, nil)
 	}
 	if r.repo != nil {
 		deps.Health = r.repo.Ping
@@ -171,6 +155,7 @@ func (r *Runner) assemble(conf *config.ConfigVo) {
 		logs.Warn("count.js is not built, /count.js returns 404 (make web)")
 	}
 	r.handler = server.New(deps)
+	return nil
 }
 
 // Run 은 HTTP 서버를 시작하고 반환한다. 포트를 열지 못하면 오류를 반환한다.

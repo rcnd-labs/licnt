@@ -18,12 +18,18 @@ type SiteReader interface {
 // SiteWriter 는 사이트를 쓴다.
 type SiteWriter interface {
 	UpsertSite(ctx context.Context, s model.Site) error
+	// DeleteSite 는 사이트와 그 사이트의 집계, 누적 카운터, 방문자 해시를 지운다.
+	DeleteSite(ctx context.Context, siteID string) error
 }
 
 // StatsReader 는 집계를 읽는다.
 type StatsReader interface {
 	SelectSeries(ctx context.Context, q model.Query) ([]model.HourRow, error)
 	GetTotal(ctx context.Context, siteID, path string) (model.Count, error)
+	// SelectPaths 는 [From, To) 의 경로별 합계이다. 사이트 전체 행은 뺀다. q.Path 는 쓰지 않는다.
+	SelectPaths(ctx context.Context, q model.Query) ([]model.PathRow, error)
+	// SelectDimension 은 기간의 항목 값별 합계이다.
+	SelectDimension(ctx context.Context, q model.DimQuery) ([]model.ValueRow, error)
 	// ExistsPath 는 사이트에 그 경로(이벤트이면 이름)의 집계가 있는지 알려 준다.
 	ExistsPath(ctx context.Context, siteID, path string, event bool) (bool, error)
 	// CountPaths 는 사이트의 서로 다른 경로(이벤트이면 이름) 수이다. 사이트 전체 행은 빼고 센다.
