@@ -1,0 +1,42 @@
+import { request } from './client'
+
+export interface Count { views: number; visits: number }
+export interface SiteSummary {
+  site_id: string; name: string; domain: string
+  today_visits: number; week_visits: number; total_visits: number
+}
+export interface SiteDetail {
+  site_id: string; site_code: string; name: string; domain: string; timezone: string
+  counter_enabled: boolean; install_snippet: string
+}
+export interface SiteInfo { site_id: string; name: string; domain: string; timezone: string; has_data: boolean }
+export interface SiteInput { name?: string; domain?: string; timezone?: string; counter_enabled?: boolean }
+export interface Summary {
+  from: string; to: string; total: Count; unit: 'hour' | 'day'
+  series: ({ time: string } & Count)[]
+}
+export interface PathRank { items: ({ path: string } & Count)[]; has_more: boolean }
+export interface ValueRank { total: Count; items: ({ value: string } & Count)[]; has_more: boolean }
+export interface Range { from: string; to: string; path?: string }
+
+const id = encodeURIComponent
+const query = (params: object) => {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') q.set(k, String(v))
+  return `?${q}`
+}
+
+export const api = {
+  login: (password: string) => request<void>('POST', '/v1/auth/login', { password }),
+  logout: () => request<void>('POST', '/v1/auth/logout'),
+  sites: () => request<{ items: SiteSummary[] }>('GET', '/v1/admin/sites'),
+  site: (siteId: string) => request<SiteDetail>('GET', `/v1/admin/sites/${id(siteId)}`),
+  createSite: (input: SiteInput) => request<SiteDetail>('POST', '/v1/admin/sites', input),
+  updateSite: (siteId: string, input: SiteInput) => request<SiteDetail>('PATCH', `/v1/admin/sites/${id(siteId)}`, input),
+  info: (siteId: string) => request<SiteInfo>('GET', `/v1/sites/${id(siteId)}`),
+  summary: (siteId: string, r: Range) => request<Summary>('GET', `/v1/sites/${id(siteId)}/summary${query(r)}`),
+  paths: (siteId: string, r: Range, offset: number) =>
+    request<PathRank>('GET', `/v1/sites/${id(siteId)}/paths${query({ from: r.from, to: r.to, offset })}`),
+  dimension: (siteId: string, kind: string, r: Range) =>
+    request<ValueRank>('GET', `/v1/sites/${id(siteId)}/dimensions/${id(kind)}${query(r)}`),
+}

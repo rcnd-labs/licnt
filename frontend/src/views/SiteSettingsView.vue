@@ -1,0 +1,146 @@
+<!-- 등록(/sites/new)과 수정. 보관 기간과 삭제, 수집 제외는 아직 없다. -->
+<script setup lang="ts">
+import { mdiChevronLeft } from '@mdi/js'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { api, type SiteDetail, type SiteInput } from '../api'
+import { ApiError, errorText } from '../api/client'
+import InstallCode from '../components/InstallCode.vue'
+import StateBlock from '../components/StateBlock.vue'
+import { useLoad } from '../lib/load'
+import NotFoundView from './NotFoundView.vue'
+
+const props = defineProps<{ siteId?: string }>()
+const router = useRouter()
+
+const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const blank = { name: '', domain: '', timezone: browserZone, counter_enabled: false }
+const form = reactive({ ...blank })
+const original = ref({ ...blank })
+const saved = ref<SiteDetail>() // 불러온 사이트, 또는 방금 등록한 사이트
+const created = ref(false)
+const busy = ref(false)
+const failed = ref('')
+const done = ref(false)
+
+const timezones = computed(() => [...new Set(['UTC', browserZone, form.timezone, ...Intl.supportedValuesOf('timeZone')])])
+const keys = ['name', 'domain', 'timezone', 'counter_enabled'] as const
+const dirty = computed(() => !created.value && keys.some((k) => form[k] !== original.value[k]))
+const complete = computed(() => !!(form.name.trim() && form.domain.trim() && form.timezone))
+
+function fill(site: SiteDetail) {
+  saved.value = site
+  for (const k of keys) (form[k] as string | boolean) = site[k]
+  original.value = { ...form }
+}
+
+const site = useLoad(() => api.site(props.siteId!))
+async function load() {
+  await site.load()
+  if (site.data.value) fill(site.data.value)
+}
+if (props.siteId) void load()
+const notFound = computed(() => site.error.value instanceof ApiError && site.error.value.code === 'SITE_NOT_FOUND')
+
+async function save() {
+  if (busy.value || !complete.value) return
+  busy.value = true
+  failed.value = ''
+  done.value = false
+  try {
+    if (props.siteId) {
+      const changed: SiteInput = Object.fromEntries(keys.filter((k) => form[k] !== original.value[k]).map((k) => [k, form[k]]))
+      fill(await api.updateSite(props.siteId, changed))
+      done.value = true
+    } else {
+      saved.value = await api.createSite({ name: form.name, domain: form.domain, timezone: form.timezone })
+      created.value = true
+    }
+  } catch (e) {
+    failed.value = errorText(e) // 입력한 값은 유지한다
+  } finally {
+    busy.value = false
+  }
+}
+
+// 저장하지 않고 떠나면 확인을 묻는다.
+const asking = ref(false)
+let answer: (leave: boolean) => void = () => {}
+function reply(leave: boolean) {
+  asking.value = false
+  answer(leave)
+}
+onBeforeRouteLeave((to) => {
+  if (!dirty.value || to.path === '/login') return true
+  answer(false)
+  asking.value = true
+  return new Promise<boolean>((resolve) => (answer = resolve))
+})
+const warn = (e: BeforeUnloadEvent) => {
+  if (dirty.value) e.preventDefault()
+}
+window.addEventListener('beforeunload', warn)
+onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
+</script>
+
+<template>
+  <NotFoundView v-if="notFound" />
+  <StateBlock v-else-if="siteId && !saved" :loading="site.loading.value" :slow="site.slow.value" :error="site.error.value" @retry="load" />
+
+  <div v-else-if="created && saved" class="mx-auto" style="max-width: 760px">
+    <v-card>
+      <v-card-item title="사이트를 등록했습니다" subtitle="블로그의 모든 페이지에 아래 코드를 넣으세요." />
+      <v-card-text><InstallCode :snippet="saved.install_snippet" /></v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn color="primary" variant="flat" @click="router.push(`/sites/${saved.site_id}`)">통계 보기</v-btn>
+      </v-card-actions>
+    </v-card>
+  </div>
+
+  <v-form v-else class="mx-auto" style="max-width: 760px" @submit.prevent="save">
+    <v-btn variant="text" :prepend-icon="mdiChevronLeft" :to="siteId ? `/sites/${siteId}` : '/'" class="mb-2">
+      {{ siteId ? original.name : '사이트' }}
+    </v-btn>
+    <div class="d-flex flex-wrap align-center ga-2 mb-4">
+      <h1 class="text-headline-medium font-weight-bold">{{ siteId ? '사이트 설정' : '사이트 추가' }}</h1>
+      <v-spacer />
+      <span v-if="siteId && dirty" class="text-body-medium text-warning">저장하지 않은 변경이 있습니다</span>
+      <span v-else-if="done" class="text-body-medium text-success" role="status">저장했습니다</span>
+      <v-btn type="submit" color="primary" :loading="busy" :disabled="!complete || (!!siteId && !dirty)">저장</v-btn>
+    </div>
+    <v-alert v-if="failed" type="error" variant="tonal" class="mb-3">{{ failed }}</v-alert>
+
+    <v-card class="mb-3">
+      <v-card-item><v-card-title class="text-title-medium">기본</v-card-title></v-card-item>
+      <v-card-text class="d-flex flex-column ga-2">
+        <v-text-field v-model="form.name" label="이름" maxlength="100" variant="outlined" />
+        <v-text-field v-model="form.domain" label="도메인" placeholder="blog.example.com" hint="https:// 와 경로를 빼고 입력합니다" persistent-hint variant="outlined" />
+        <v-autocomplete v-model="form.timezone" :items="timezones" label="시간대" variant="outlined" />
+      </v-card-text>
+    </v-card>
+
+    <template v-if="siteId && saved">
+      <v-card class="mb-3">
+        <v-card-item><v-card-title class="text-title-medium">공개</v-card-title></v-card-item>
+        <v-card-text>
+          <v-switch v-model="form.counter_enabled" label="카운터 API 공개" color="primary" hint="로그인 없이 방문 수를 조회할 수 있습니다" persistent-hint />
+        </v-card-text>
+      </v-card>
+      <v-card>
+        <v-card-item><v-card-title class="text-title-medium">설치 코드</v-card-title></v-card-item>
+        <v-card-text><InstallCode :snippet="saved.install_snippet" /></v-card-text>
+      </v-card>
+    </template>
+  </v-form>
+
+  <v-dialog :model-value="asking" max-width="420" @update:model-value="reply(false)">
+    <v-card title="저장하지 않고 나갈까요?" text="바꾼 설정은 반영되지 않습니다.">
+      <v-card-actions>
+        <v-spacer />
+        <v-btn @click="reply(false)">머무르기</v-btn>
+        <v-btn color="primary" variant="flat" @click="reply(true)">나가기</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+</template>

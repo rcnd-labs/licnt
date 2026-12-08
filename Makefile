@@ -7,7 +7,7 @@ help:
 	@echo "targets: web build run test vet fmt check fix-check dist image deploy clean"
 	@echo "run ARGS: make run ARGS=\"--help\""
 
-# count.js 를 frontend/dist 에 만든다. 바이너리에 담으므로 build, run 앞에 실행한다.
+# 관리자 화면과 count.js 를 frontend/dist 에 만든다. 바이너리에 담으므로 build, run 앞에 실행한다.
 web: frontend/node_modules
 	cd frontend && npm run build
 
@@ -16,7 +16,7 @@ frontend/node_modules: frontend/package.json frontend/package-lock.json
 	@touch frontend/node_modules
 
 web-check: web
-	cd frontend && npm test
+	cd frontend && npm run typecheck && npm test
 
 build: web
 	go build -o bin/ ./cmd/...
@@ -36,7 +36,7 @@ fmt:
 fmt-check:
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "gofmt 필요:"; echo "$$out"; exit 1; fi
 
-# build + vet + gofmt 검사 + test (의존 규칙 검사 포함) + count.js 의 test 와 크기 검사
+# build + vet + gofmt 검사 + test (의존 규칙 검사 포함) + 화면의 타입 검사, test, count.js 크기 검사
 check: build vet fmt-check test web-check
 
 # go fix 로 고칠 부분이 있는지 확인만 한다. (마일스톤을 마칠 때마다 실행)
@@ -52,4 +52,4 @@ deploy: image
 	deploy/deploy.sh
 
 clean:
-	rm -rf bin frontend/dist/count.js
+	rm -rf bin frontend/dist/count.js frontend/dist/index.html frontend/dist/assets
