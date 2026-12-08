@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
@@ -19,11 +20,46 @@ func requireSession(a handlers.Authenticator) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			cookie, err := c.Request().Cookie(handlers.SessionCookie)
+			if err != nil && strings.HasPrefix(c.Request().Header.Get("Authorization"), "Bearer "+model.TokenPrefix) {
+				return handlers.WriteError(c, model.NewError(model.CodePermissionDenied, "api token cannot call this api", nil))
+			}
 			if a == nil || err != nil {
 				return handlers.WriteError(c, model.NewError(model.CodeUnauthorized, "login required", nil))
 			}
 			if err := a.Verify(cookie.Value); err != nil {
 				return handlers.WriteError(c, err)
+			}
+			return next(c)
+		}
+	}
+}
+
+// TokenAuthenticator 는 API 토큰을 확인한다. *auth.Tokens 가 구현한다.
+type TokenAuthenticator interface {
+	TokenSite(ctx context.Context, raw string) (string, error)
+}
+
+// sessionOrToken 은 관리자 세션이나, 경로의 사이트에 발급한 API 토큰(Authorization: Bearer)을 가진 요청만 통과시킨다.
+// Authorization 헤더가 있으면 토큰으로만 판단한다.
+func sessionOrToken(a handlers.Authenticator, tokens TokenAuthenticator) echo.MiddlewareFunc {
+	session := requireSession(a)
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		withSession := session(next)
+		return func(c *echo.Context) error {
+			header := c.Request().Header.Get("Authorization")
+			if header == "" || tokens == nil {
+				return withSession(c)
+			}
+			scheme, raw, _ := strings.Cut(header, " ")
+			if !strings.EqualFold(scheme, "Bearer") {
+				return handlers.WriteError(c, model.NewError(model.CodeUnauthorized, "invalid authorization", nil))
+			}
+			siteID, err := tokens.TokenSite(c.Request().Context(), strings.TrimSpace(raw))
+			if err != nil {
+				return handlers.WriteError(c, err)
+			}
+			if siteID != c.Param("siteId") {
+				return handlers.WriteError(c, model.NewError(model.CodePermissionDenied, "token is for another site", nil))
 			}
 			return next(c)
 		}

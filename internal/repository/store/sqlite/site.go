@@ -135,6 +135,7 @@ var deleteSite = []string{
 	`DELETE FROM dim_stat WHERE site_id = :site`,
 	`DELETE FROM total_counter WHERE site_id = :site`,
 	`DELETE FROM visitor WHERE site_id = :site`,
+	`DELETE FROM api_token WHERE site_id = :site`,
 	`DELETE FROM site WHERE site_id = :site`,
 }
 

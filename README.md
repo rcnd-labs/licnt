@@ -13,7 +13,8 @@
 - `/v1/auth/login`, `/v1/admin/sites`, `/v1/sites/{siteId}...` : 관리자 로그인(세션 쿠키), 사이트 관리, 통계 조회입니다.
 - `/` : 관리자 화면(Vue 3, Vuetify 4)입니다. 로그인, 사이트 목록·통계·설정을 봅니다.
 - 클릭 이벤트(`data-licnt-event="이름"`), 캠페인(`utm_campaign`, `utm_source`, `ref`), 수집 제외(허용 도메인, `localhost`, IP 대역, 주소 끝 `#licnt-ignore` 로 자신의 브라우저)를 지원합니다.
-- API 토큰, CSV 내보내기, 시스템 상태 화면은 아직 없습니다.
+- API 토큰(`/tokens` 화면에서 발급, `Authorization: Bearer`)으로 해당 사이트의 통계를 조회하고, 통계 화면에서 CSV 를 내려받을 수 있습니다.
+- 시스템 상태 화면은 아직 없습니다.
 
 ## 개발
 

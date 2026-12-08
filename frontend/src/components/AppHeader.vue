@@ -23,7 +23,8 @@ async function logout() {
     <RouterLink to="/" class="d-flex align-center text-title-large text-decoration-none mx-4" style="color: inherit">
       <v-icon :icon="mdiChartBar" class="mr-2" />licnt
     </RouterLink>
-    <v-btn to="/" :active="$route.path === '/' || $route.path.startsWith('/sites')">사이트</v-btn>
+    <v-btn :active="$route.path === '/' || $route.path.startsWith('/sites')" @click="router.push('/')">사이트</v-btn>
+    <v-btn to="/tokens">API 토큰</v-btn>
     <v-spacer />
     <v-btn :prepend-icon="mdiLogout" @click="logout">로그아웃</v-btn>
   </v-app-bar>

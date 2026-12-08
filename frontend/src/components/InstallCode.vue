@@ -2,7 +2,7 @@
 import { mdiCheck, mdiContentCopy } from '@mdi/js'
 import { ref } from 'vue'
 
-const props = defineProps<{ snippet: string }>()
+const props = defineProps<{ snippet: string; label?: string }>()
 const copied = ref(false)
 
 async function copy() {
@@ -20,6 +20,6 @@ async function copy() {
     <code class="text-body-medium" style="word-break: break-all">{{ snippet }}</code>
   </v-sheet>
   <v-btn variant="outlined" :prepend-icon="copied ? mdiCheck : mdiContentCopy" @click="copy">
-    {{ copied ? '복사함' : '코드 복사' }}
+    {{ copied ? '복사함' : (label ?? '코드 복사') }}
   </v-btn>
 </template>
