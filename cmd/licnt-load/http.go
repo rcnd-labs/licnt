@@ -53,7 +53,7 @@ func hitLoad(ctx context.Context, args []string, out io.Writer) error {
 		return errors.New("--url 과 --site-code 가 필요합니다")
 	}
 	c := client()
-	for _, s := range strings.Split(*stages, ",") {
+	for s := range strings.SplitSeq(*stages, ",") {
 		tps, err := strconv.Atoi(strings.TrimSpace(s))
 		if err != nil || tps < 1 {
 			return fmt.Errorf("--tps: %q", s)
