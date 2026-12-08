@@ -10,8 +10,12 @@ replica:
   # 복제본 위치. gs://bucket/path 또는 파일 경로. 비우면 복제하지 않는다. (stage=prod 에서는 필수)
   url: ""
   shutdown_sync_timeout: 3s # 종료할 때 마지막 복제를 다시 시도하는 시간. 종료 마감(8s) 안이어야 한다
+  # 아래 세 값이 0 이면 복제 구현의 기본값(보관 72h, 압축 1h, 스냅샷 24h)을 쓴다. 큰 DB 의 복원 시간과 메모리를 보고 M3 에서 정한다
+  retention: 0s
+  compact_interval: 0s
+  snapshot_interval: 0s
 lease:
-  ttl: 30s # 작성 권한 유효 시간. 갱신 방식과 함께 M3 에서 다시 정한다
+  ttl: 30s # 작성 권한 유효 시간. 권한은 쓰는 동안만 가진다. 비정상 종료한 인스턴스의 권한이 풀리는 시간이다
 hit:
   flush_interval: 60s # 마지막 플러시 시도 뒤 이 시간이 지나면 다음 수집 요청이 플러시한다
   flush_max_hits: 1000 # 버퍼가 이 건수에 닿으면 간격 전에도 플러시한다

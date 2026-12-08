@@ -100,32 +100,31 @@ func TestPersistAcrossRestart(t *testing.T) {
 	}
 }
 
-// 두 번째 인스턴스는 작성 권한이 없다. 수집은 받되 반영하지 않고, 종료해도 복제본을 바꾸지 않는다.
-func TestSecondInstanceIsNotWriter(t *testing.T) {
+// 두 인스턴스가 함께 떠 있어도 쓰기는 번갈아 직렬화되고, 서로의 변경을 덮지 않는다.
+// 쉬는 인스턴스는 권한을 쥐지 않으므로 다른 인스턴스가 바로 쓸 수 있다.
+func TestTwoInstancesTakeTurns(t *testing.T) {
 	replicaDir := t.TempDir()
 
 	a, urlA := startData(t, dataConf(t, replicaDir))
-	count(t, urlA, "/a")
-	if err := a.hits.Flush(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-
 	b, urlB := startData(t, dataConf(t, replicaDir))
-	count(t, urlB, "/a") // 받기는 한다
-	if err := b.hits.Flush(context.Background()); err == nil {
-		t.Fatal("작성 권한이 없는데 플러시에 성공했다")
-	}
-	if st := b.repo.Status(); st.Writer {
-		t.Fatal("두 번째 인스턴스가 작성 권한을 가졌다")
+	for _, step := range []struct {
+		r   *Runner
+		url string
+	}{{a, urlA}, {b, urlB}, {a, urlA}, {b, urlB}} {
+		count(t, step.url, "/a")
+		if err := step.r.hits.Flush(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if step.r.repo.Status().Writer {
+			t.Fatal("플러시 뒤에 작성 권한을 쥐고 있다")
+		}
 	}
 	b.Finalize(context.Background())
-
-	count(t, urlA, "/a")
 	a.Finalize(context.Background())
 
 	c, _ := startData(t, dataConf(t, replicaDir))
-	if got := total(t, c, "/a"); got != 2 {
-		t.Fatalf("/a = %d, want 2 (A 의 2 건만. B 의 1 건은 버려진다)", got)
+	if got := total(t, c, "/a"); got != 4 {
+		t.Fatalf("/a = %d, want 4", got)
 	}
 }
 

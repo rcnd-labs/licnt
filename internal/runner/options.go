@@ -23,6 +23,9 @@ func Options() []apps.AppOption {
 		apps.WithCustEnv(config.KeyStorePath, "STORE_PATH", "local db file path"),
 		apps.WithCustEnv(config.KeyReplicaURL, "REPLICA_URL", "replica location (gs://bucket/path or file path)"),
 		apps.WithCustEnv(config.KeyReplicaShutdownSync, "REPLICA_SHUTDOWN_SYNC_TIMEOUT", "final replica sync time at shutdown (duration)"),
+		apps.WithCustEnv(config.KeyReplicaRetention, "REPLICA_RETENTION", "how long past snapshots are kept (duration, 0 = default)"),
+		apps.WithCustEnv(config.KeyReplicaCompact, "REPLICA_COMPACT_INTERVAL", "replica compaction interval (duration, 0 = default)"),
+		apps.WithCustEnv(config.KeyReplicaSnapshot, "REPLICA_SNAPSHOT_INTERVAL", "new snapshot interval (duration, 0 = default)"),
 		apps.WithCustEnv(config.KeyLeaseTTL, "LEASE_TTL", "writer lease ttl (duration)"),
 		apps.WithCustEnv(config.KeyHitFlushInterval, "HIT_FLUSH_INTERVAL", "hit flush interval (duration)"),
 		apps.WithCustEnv(config.KeyHitFlushMaxHits, "HIT_FLUSH_MAX_HITS", "hits buffered before an early flush"),
@@ -32,6 +35,6 @@ func Options() []apps.AppOption {
 		apps.WithCustEnv(config.KeyTestSiteCode, "TEST_SITE_CODE", "create a test site with this code (not in prod)"),
 		apps.WithCustEnv(config.KeyTestSiteName, "TEST_SITE_NAME", "test site name"),
 		apps.WithCustEnv(config.KeyTestSiteDomain, "TEST_SITE_DOMAIN", "test site domain"),
-		apps.WithLoggerInitializer(apps.DefaultLoggerInitializer()),
+		apps.WithLoggerInitializer(loggerInitializer()),
 	}
 }

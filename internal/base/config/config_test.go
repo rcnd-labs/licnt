@@ -42,6 +42,7 @@ func TestValidate(t *testing.T) {
 		"포트 65536":  func(c *ConfigVo) { c.Port = 65536 },
 		"DB 경로 없음":  func(c *ConfigVo) { c.StorePath = "" },
 		"임대 TTL 0":  func(c *ConfigVo) { c.LeaseTTL = 0 },
+		"보관 기간 음수":  func(c *ConfigVo) { c.ReplicaRetention = -time.Second },
 		"플러시 간격 음수": func(c *ConfigVo) { c.HitFlushInterval = -time.Second },
 		"플러시 건수 0":  func(c *ConfigVo) { c.HitFlushMaxHits = 0 },
 		"버퍼가 플러시 건수보다 작음": func(c *ConfigVo) { c.HitBufferMaxHits = 5 },

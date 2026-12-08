@@ -16,9 +16,9 @@ import (
 	ls "github.com/benbjohnson/litestream"
 	_ "github.com/benbjohnson/litestream/file" // file:// 복제본
 	_ "github.com/benbjohnson/litestream/gs"   // gs:// 복제본
+	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/superfly/ltx"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
 )
 
@@ -47,7 +47,7 @@ type Options struct {
 	CompactInterval time.Duration
 	// SnapshotInterval 은 새 스냅샷을 만드는 주기이다.
 	SnapshotInterval time.Duration
-	Clock            clock.Clock
+	Clock            clocks.Clock
 }
 
 func (o *Options) fill() {
@@ -67,7 +67,7 @@ func (o *Options) fill() {
 		o.SnapshotInterval = DefaultSnapshotInterval
 	}
 	if o.Clock == nil {
-		o.Clock = clock.System()
+		o.Clock = clocks.SystemClock()
 	}
 }
 
@@ -234,7 +234,14 @@ func (r *Replicator) Sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return db.SyncAndWait(ctx)
+	if err := db.SyncAndWait(ctx); err != nil {
+		return err
+	}
+	// 내가 올린 위치를 기억한다. (Changed 가 내 변경을 다른 인스턴스의 것으로 보지 않게 함)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.restored = db.Replica.Pos().TXID
+	return nil
 }
 
 // Maintain 은 압축 주기가 되었으면 L1 로 압축하고, 스냅샷이 오래되었으면 새로 만들고 보관 기간이 지난 것을 정리한다.

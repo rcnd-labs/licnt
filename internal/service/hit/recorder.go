@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/gtcheols/rcnd-common/logs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
 )
@@ -20,6 +20,12 @@ const (
 	DefaultFlushMaxHits  = 1000
 	DefaultBufferMaxHits = 10000
 	DefaultFlushTimeout  = 10 * time.Second
+)
+
+// 종료할 때 다른 인스턴스가 쓰는 중이면 이 간격으로 다시 시도한다. (합해 약 3초, 종료 마감 안)
+const (
+	closeAttempts  = 10
+	closeRetryWait = 300 * time.Millisecond
 )
 
 // 로그 속성 이름.
@@ -42,7 +48,7 @@ type Options struct {
 	FlushMaxHits  int           // 버퍼가 이 건수에 닿으면 간격 전에도 플러시한다
 	BufferMaxHits int           // 플러시에 실패해 쌓일 수 있는 상한. 넘으면 새 히트를 버린다
 	FlushTimeout  time.Duration // 플러시 한 번의 마감
-	Clock         clock.Clock
+	Clock         clocks.Clock
 }
 
 func (o *Options) fill() {
@@ -59,7 +65,7 @@ func (o *Options) fill() {
 		o.FlushTimeout = DefaultFlushTimeout
 	}
 	if o.Clock == nil {
-		o.Clock = clock.System()
+		o.Clock = clocks.SystemClock()
 	}
 }
 
@@ -221,10 +227,19 @@ func (h *Recorder) Status() model.BufferStatus {
 	return model.BufferStatus{Buffered: h.buffered, Dropped: h.dropped, LastFlushAt: h.lastFlushAt, FlushOK: h.flushOK}
 }
 
-// Close 는 마지막 플러시를 한다. 반영하지 못한 히트는 버리고 버린 수를 기록한다.
-// (작성 권한을 얻지 못한 채 종료하는 경우. 배포 중의 수집 누락은 허용한다)
+// Close 는 마지막 플러시를 한다. 작성 권한을 얻지 못하면 잠시 다시 시도한다.
+// 그래도 반영하지 못한 히트는 버리고 버린 수를 기록한다.
 func (h *Recorder) Close(ctx context.Context) error {
 	err := h.flush(ctx, false)
+retry:
+	for i := 1; i < closeAttempts && model.CodeOf(err) == model.CodeNotWriter; i++ {
+		select {
+		case <-ctx.Done():
+			break retry
+		case <-time.After(closeRetryWait):
+			err = h.flush(ctx, false)
+		}
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.buffered > 0 {

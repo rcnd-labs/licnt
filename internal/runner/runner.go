@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/gtcheols/rcnd-common/apps"
+	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/gtcheols/rcnd-common/logs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
 	"github.com/gtcheols/rcnd-licnt/internal/base/config"
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository"
@@ -61,6 +61,8 @@ func (r *Runner) Prepare(ctx context.Context, base *apps.BaseAppConf) error {
 
 // assembleData 는 복제 구현을 고르고 Repository 와 히트 서비스를 만든다.
 func (r *Runner) assembleData(ctx context.Context) error {
+	from := time.Now()
+	defer func() { logs.InfoContext(ctx, "data assembled", "ms", time.Since(from).Milliseconds()) }()
 	rep, lease, err := newReplica(r.conf)
 	if err != nil {
 		return err
@@ -69,7 +71,7 @@ func (r *Runner) assembleData(ctx context.Context) error {
 		OpenStore: func(ctx context.Context, path string) (store.Store, error) { return sqlite.Open(ctx, path) },
 		Replica:   rep,
 		Lease:     lease,
-		Clock:     clock.System(),
+		Clock:     clocks.SystemClock(),
 	})
 	if err != nil {
 		return fmt.Errorf("runner: open repository: %w", err)
@@ -93,7 +95,13 @@ func newReplica(conf *config.ConfigVo) (replica.Replicator, replica.Lease, error
 	if conf.InstanceID == "" {
 		return nil, nil, errors.New("instance id is empty")
 	}
-	rep, err := litestream.New(litestream.Options{URL: conf.ReplicaURL, ShutdownSyncTimeout: conf.ReplicaShutdownSync})
+	rep, err := litestream.New(litestream.Options{
+		URL:                 conf.ReplicaURL,
+		ShutdownSyncTimeout: conf.ReplicaShutdownSync,
+		Retention:           conf.ReplicaRetention,
+		CompactInterval:     conf.ReplicaCompactInterval,
+		SnapshotInterval:    conf.ReplicaSnapshotInterval,
+	})
 	if err != nil {
 		return nil, nil, err
 	}

@@ -8,14 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/clock"
+	"github.com/gtcheols/rcnd-common/clocks"
+
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
 )
 
 func TestFileLease(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	clk := clock.NewFake(time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC))
+	clk := clocks.NewFakeClock(time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC))
 	a := newFileLease(dir, "a", 30*time.Second, clk)
 	b := newFileLease(dir, "b", 30*time.Second, clk)
 
@@ -51,7 +52,7 @@ func TestFileLease(t *testing.T) {
 // 여럿이 동시에 시도해도 하나만 얻는다.
 func TestFileLeaseOneWinner(t *testing.T) {
 	dir := t.TempDir()
-	clk := clock.NewFake(time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC))
+	clk := clocks.NewFakeClock(time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC))
 	var wins atomic.Int64
 	var wg sync.WaitGroup
 	for i := range 12 {

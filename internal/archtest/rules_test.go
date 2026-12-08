@@ -18,7 +18,7 @@ const modulePath = "github.com/gtcheols/rcnd-licnt"
 
 const commonPath = "github.com/gtcheols/rcnd-common/"
 
-var shared = []string{"internal/base/model", "internal/base/clock"}
+var shared = []string{"internal/base/model"}
 
 func with(more ...string) []string { return append(slices.Clone(shared), more...) }
 
@@ -44,8 +44,7 @@ var allowed = map[string][]string{
 
 	// base 는 base 안의 패키지만 import 한다. config 는 cmd 와 runner 만 쓴다.
 	"internal/base/config": shared,
-	"internal/base/model":  {"internal/base/clock"},
-	"internal/base/clock":  {},
+	"internal/base/model":  {},
 }
 
 var implementations = []string{
@@ -154,7 +153,7 @@ func check(root string) ([]string, error) {
 				switch {
 				case names[x.Name] == "time" && sel.Sel.Name == "Now" &&
 					(under(pkg, "internal/server") || under(pkg, "internal/service")):
-					found = append(found, rel+": time.Now 대신 base/clock 을 씁니다")
+					found = append(found, rel+": time.Now 대신 rcnd-common 의 clocks 를 씁니다")
 				case names[x.Name] == modulePath+"/internal/repository/store" && sel.Sel.Name == "Store" &&
 					under(pkg, "internal/service"):
 					found = append(found, rel+": store.Store 는 repository 와 runner 만 다룹니다")
