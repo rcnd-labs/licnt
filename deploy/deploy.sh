@@ -41,4 +41,6 @@ run gcloud run deploy "$SERVICE" \
   --set-env-vars "$env_vars" \
   --set-secrets "ADMIN_PASSWORD_HASH=${ADMIN_PASSWORD_HASH_SECRET}:latest,ADMIN_SESSION_KEY=${ADMIN_SESSION_KEY_SECRET}:latest" \
   --allow-unauthenticated
+# 롤백하면 트래픽이 이전 리비전에 고정되므로, 배포한 리비전으로 되돌린다.
+run gcloud run services update-traffic "$SERVICE" --project "$GCP_PROJECT" --region "$GCP_REGION" --to-latest
 echo "배포 요청 완료: $SERVICE ($tag)"

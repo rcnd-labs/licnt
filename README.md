@@ -2,7 +2,7 @@
 
 쿠키를 쓰지 않는 경량 웹 방문 분석 서비스입니다. Cloud Run + SQLite + Litestream 을 대상으로 합니다.
 
-현재(v0.2 진행 중)는 수집, 집계, 관리·조회 API 와 관리자 화면을 제공합니다.
+현재(v0.5 진행 중)는 수집, 집계, 관리·조회 API 와 관리자 화면을 제공합니다.
 
 - `GET /count.js` : 추적 스크립트입니다. `<script async src="https://<host>/count.js" data-site-code="SITE_CODE"></script>`
 - `GET|POST /count` : 히트를 받아 메모리에 모았다가 DB 에 반영합니다. (GET 은 1x1 GIF, POST 는 204) 봇과 미리 읽기 요청은 세지 않습니다.
@@ -14,7 +14,9 @@
 - `/` : 관리자 화면(Vue 3, Vuetify 4)입니다. 로그인, 사이트 목록·통계·설정을 봅니다.
 - 클릭 이벤트(`data-licnt-event="이름"`), 캠페인(`utm_campaign`, `utm_source`, `ref`), 수집 제외(허용 도메인, `localhost`, IP 대역, 주소 끝 `#licnt-ignore` 로 자신의 브라우저)를 지원합니다.
 - API 토큰(`/tokens` 화면에서 발급, `Authorization: Bearer`)으로 해당 사이트의 통계를 조회하고, 통계 화면에서 CSV 를 내려받을 수 있습니다.
-- 시스템 상태 화면은 아직 없습니다.
+- 보관 기간이 지난 통계를 지우고, 시스템 상태 화면에서 DB 크기와 복제 상태를 봅니다.
+
+설치, 배포, 롤백, 복원은 [deploy/README.md](deploy/README.md) 를 봅니다.
 
 ## 개발
 
@@ -73,7 +75,7 @@ curl -b .cookie http://localhost:8080/v1/sites/<site_id>/summary
 
 ```
 cmd/licnt            서버 진입점
-cmd/licnt-tool       운영 도구 (hash-password)
+cmd/licnt-tool       운영 도구 (hash-password, restore, publish)
 internal/runner      앱 생명주기, 의존성 조립
 frontend             관리자 화면(src)과 count.js (npm 프로젝트)
 internal/server      HTTP (관리자 화면 파일, 수집, 카운터, 관리·통계 API, 상태 확인)
