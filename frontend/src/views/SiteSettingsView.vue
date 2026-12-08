@@ -144,6 +144,16 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
           </v-alert>
         </v-card-text>
       </v-card>
+      <v-card class="mb-3">
+        <v-card-item><v-card-title class="text-title-medium">통계 API</v-card-title></v-card-item>
+        <v-card-text>
+          <p class="mb-2">
+            사이트 ID : API 주소 <code style="word-break: break-all">/v1/sites/{사이트 ID}/summary</code> 에 씁니다.
+            토큰은 <RouterLink to="/tokens" class="text-primary">API 토큰</RouterLink>에서 발급합니다.
+          </p>
+          <InstallCode :snippet="saved.site_id" label="ID 복사" />
+        </v-card-text>
+      </v-card>
       <v-card>
         <v-card-item><v-card-title class="text-title-medium">설치 코드</v-card-title></v-card-item>
         <v-card-text><InstallCode :snippet="saved.install_snippet" /></v-card-text>
