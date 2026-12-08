@@ -4,6 +4,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Range } from '../api'
 import { ApiError } from '../api/client'
+import EventTable from '../components/EventTable.vue'
 import InstallCode from '../components/InstallCode.vue'
 import PathTable from '../components/PathTable.vue'
 import PeriodPicker from '../components/PeriodPicker.vue'
@@ -120,6 +121,8 @@ const empty = computed(() => summary.data.value?.total.views === 0)
             <RankTable :site-id="siteId" :kind="d.kind" :title="d.title" :range="range" />
           </v-col>
         </v-row>
+        <!-- 이벤트는 페이지와 연결해 저장하지 않으므로 경로 필터 중에는 보이지 않는다 -->
+        <EventTable v-if="!selection.path" class="mt-3" :site-id="siteId" :range="range" />
       </template>
     </template>
   </template>

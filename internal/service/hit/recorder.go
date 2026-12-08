@@ -132,7 +132,7 @@ func (h *Recorder) site(ctx context.Context, code string) (model.Site, error) {
 }
 
 // Record 는 히트 하나를 검증·분류해 버퍼에 더한다. 플러시 조건을 만족하면 이 요청이 플러시를 수행한다.
-// 봇과 미리 읽기 요청은 버리고 성공으로 돌려준다. 플러시에 실패해도 히트는 버퍼에 있으므로 오류를 돌려주지 않는다.
+// 봇, 미리 읽기, 수집 제외 대상은 버리고 성공으로 돌려준다. 플러시에 실패해도 히트는 버퍼에 있으므로 오류를 돌려주지 않는다.
 func (h *Recorder) Record(ctx context.Context, in model.HitReq) error {
 	if in.SiteCode == "" {
 		return badRequest("site_code is required")
@@ -146,7 +146,7 @@ func (h *Recorder) Record(ctx context.Context, in model.HitReq) error {
 		return err
 	}
 	ua := string(in.UserAgent)
-	if in.Prefetch || isBot(ua) {
+	if in.Prefetch || isBot(ua) || excluded(site, in) {
 		return nil
 	}
 
@@ -161,6 +161,7 @@ func (h *Recorder) Record(ctx context.Context, in model.HitReq) error {
 		Referrer: referrer(in.Referrer, hostOf(in.Origin), site.Domain),
 		Browser:  classify(ua, browserRules), OS: classify(ua, osRules),
 		Size: sizeClass(in.ScreenWidth), Language: language(in.AcceptLanguage),
+		Campaign: campaign(in.Query),
 	}
 
 	h.mu.Lock()

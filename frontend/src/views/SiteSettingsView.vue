@@ -1,4 +1,4 @@
-<!-- 등록(/sites/new)과 수정. 보관 기간과 삭제, 수집 제외는 아직 없다. -->
+<!-- 등록(/sites/new)과 수정. 보관 기간과 삭제는 아직 없다. -->
 <script setup lang="ts">
 import { mdiChevronLeft } from '@mdi/js'
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
@@ -14,7 +14,10 @@ const props = defineProps<{ siteId?: string }>()
 const router = useRouter()
 
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-const blank = { name: '', domain: '', timezone: browserZone, counter_enabled: false }
+const blank = {
+  name: '', domain: '', timezone: browserZone, counter_enabled: false,
+  restrict_domain: false, exclude_localhost: false, excluded_ips: '', // IP 대역은 한 줄에 하나
+}
 const form = reactive({ ...blank })
 const original = ref({ ...blank })
 const saved = ref<SiteDetail>() // 불러온 사이트, 또는 방금 등록한 사이트
@@ -24,13 +27,14 @@ const failed = ref('')
 const done = ref(false)
 
 const timezones = computed(() => [...new Set(['UTC', browserZone, form.timezone, ...Intl.supportedValuesOf('timeZone')])])
-const keys = ['name', 'domain', 'timezone', 'counter_enabled'] as const
+const keys = ['name', 'domain', 'timezone', 'counter_enabled', 'restrict_domain', 'exclude_localhost', 'excluded_ips'] as const
+const value = (k: (typeof keys)[number]) => (k === 'excluded_ips' ? form[k].split('\n').map((s) => s.trim()).filter(Boolean) : form[k])
 const dirty = computed(() => !created.value && keys.some((k) => form[k] !== original.value[k]))
 const complete = computed(() => !!(form.name.trim() && form.domain.trim() && form.timezone))
 
 function fill(site: SiteDetail) {
   saved.value = site
-  for (const k of keys) (form[k] as string | boolean) = site[k]
+  for (const k of keys) (form[k] as string | boolean) = k === 'excluded_ips' ? site[k].join('\n') : site[k]
   original.value = { ...form }
 }
 
@@ -49,7 +53,7 @@ async function save() {
   done.value = false
   try {
     if (props.siteId) {
-      const changed: SiteInput = Object.fromEntries(keys.filter((k) => form[k] !== original.value[k]).map((k) => [k, form[k]]))
+      const changed: SiteInput = Object.fromEntries(keys.filter((k) => form[k] !== original.value[k]).map((k) => [k, value(k)]))
       fill(await api.updateSite(props.siteId, changed))
       done.value = true
     } else {
@@ -125,6 +129,19 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
         <v-card-item><v-card-title class="text-title-medium">공개</v-card-title></v-card-item>
         <v-card-text>
           <v-switch v-model="form.counter_enabled" label="카운터 API 공개" color="primary" hint="로그인 없이 방문 수를 조회할 수 있습니다" persistent-hint />
+        </v-card-text>
+      </v-card>
+      <v-card class="mb-3">
+        <v-card-item><v-card-title class="text-title-medium">수집 제외</v-card-title></v-card-item>
+        <v-card-text>
+          <v-switch v-model="form.restrict_domain" label="허용 도메인 제한" color="primary" hint="도메인이 다른 곳에서 온 수집은 버립니다" persistent-hint />
+          <v-switch v-model="form.exclude_localhost" label="localhost 제외" color="primary" hint="개발 중의 방문을 세지 않습니다" persistent-hint />
+          <v-textarea v-model="form.excluded_ips" label="제외 IP 대역" rows="3" variant="outlined" class="mt-4" hint="한 줄에 하나씩 CIDR 로 입력합니다 (예: 203.0.113.0/24)" persistent-hint />
+          <v-alert type="info" variant="tonal" class="mt-4">
+            자신의 브라우저 제외 : 그 브라우저에서
+            <code style="word-break: break-all">https://{{ original.domain }}/#licnt-ignore</code>
+            를 한 번 엽니다. 다시 열면 해제됩니다.
+          </v-alert>
         </v-card-text>
       </v-card>
       <v-card>

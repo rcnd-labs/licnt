@@ -41,6 +41,7 @@ func add(d model.Delta, h model.Hit, path string, visit bool) {
 		value string
 	}{
 		{model.KindReferrer, h.Referrer}, // 빈 값은 직접 방문이다
+		{model.KindCampaign, h.Campaign},
 		{model.KindBrowser, h.Browser},
 		{model.KindOS, h.OS},
 		{model.KindSize, h.Size},

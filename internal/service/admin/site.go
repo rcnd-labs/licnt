@@ -4,7 +4,9 @@ package admin
 import (
 	"context"
 	"crypto/rand"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -20,6 +22,7 @@ const (
 	MaxNameRunes         = 100
 	MaxDomainBytes       = 253
 	MaxRetentionDays     = 3650
+	MaxExcludedIPs       = 50
 	DefaultRetentionDays = 730
 )
 
@@ -65,6 +68,10 @@ type SiteInput struct {
 	Timezone       *string
 	RetentionDays  *int
 	CounterEnabled *bool
+
+	RestrictDomain   *bool
+	ExcludeLocalhost *bool
+	ExcludedIPs      *[]string // CIDR 또는 주소 하나. 빈 목록은 모두 지운다
 }
 
 func badRequest(msg string) error { return model.NewError(model.CodeBadRequest, msg, nil) }
@@ -101,7 +108,50 @@ func (in SiteInput) apply(site *model.Site) error {
 	if in.CounterEnabled != nil {
 		site.CounterEnabled = *in.CounterEnabled
 	}
+	if in.RestrictDomain != nil {
+		site.RestrictDomain = *in.RestrictDomain
+	}
+	if in.ExcludeLocalhost != nil {
+		site.ExcludeLocalhost = *in.ExcludeLocalhost
+	}
+	if in.ExcludedIPs != nil {
+		prefixes, err := ipPrefixes(*in.ExcludedIPs)
+		if err != nil {
+			return err
+		}
+		site.ExcludedIPs = prefixes
+	}
 	return nil
+}
+
+// ipPrefixes 는 제외할 IP 대역을 CIDR 표기로 바꾼다. 주소 하나는 그 주소만의 대역이 되고, 빈 줄과 중복은 뺀다.
+func ipPrefixes(raw []string) ([]string, error) {
+	out := []string{}
+	for _, s := range raw {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		p, err := netip.ParsePrefix(s)
+		if err != nil {
+			addr, addrErr := netip.ParseAddr(s)
+			if addrErr != nil || addr.Zone() != "" {
+				return nil, badRequest("excluded_ips must be CIDR such as 203.0.113.0/24")
+			}
+			addr = addr.Unmap()
+			p = netip.PrefixFrom(addr, addr.BitLen())
+		}
+		if p.Addr().Is4In6() {
+			return nil, badRequest("excluded_ips must use the IPv4 form for IPv4 addresses")
+		}
+		if c := p.Masked().String(); !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	if len(out) > MaxExcludedIPs {
+		return nil, badRequest("excluded_ips has too many entries")
+	}
+	return out, nil
 }
 
 // hostName 은 도메인(필요하면 :포트 포함)을 소문자로 돌려준다. 주소 전체나 경로가 있으면 거부한다.

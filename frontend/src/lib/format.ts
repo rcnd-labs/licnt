@@ -18,6 +18,7 @@ export function timeLabel(time: string, unit: 'hour' | 'day'): { axis: string; f
 
 export const DIMENSIONS = [
   { kind: 'referrer', title: '유입 경로' },
+  { kind: 'campaign', title: '캠페인' },
   { kind: 'browser', title: '브라우저' },
   { kind: 'os', title: '운영체제' },
   { kind: 'size', title: '화면 크기' },

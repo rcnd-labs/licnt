@@ -8,9 +8,13 @@ export interface SiteSummary {
 export interface SiteDetail {
   site_id: string; site_code: string; name: string; domain: string; timezone: string
   counter_enabled: boolean; install_snippet: string
+  restrict_domain: boolean; exclude_localhost: boolean; excluded_ips: string[]
 }
 export interface SiteInfo { site_id: string; name: string; domain: string; timezone: string; has_data: boolean }
-export interface SiteInput { name?: string; domain?: string; timezone?: string; counter_enabled?: boolean }
+export interface SiteInput {
+  name?: string; domain?: string; timezone?: string; counter_enabled?: boolean
+  restrict_domain?: boolean; exclude_localhost?: boolean; excluded_ips?: string[]
+}
 export interface Summary {
   from: string; to: string; total: Count; unit: 'hour' | 'day'
   series: ({ time: string } & Count)[]
@@ -37,6 +41,8 @@ export const api = {
   summary: (siteId: string, r: Range) => request<Summary>('GET', `/v1/sites/${id(siteId)}/summary${query(r)}`),
   paths: (siteId: string, r: Range, offset: number) =>
     request<PathRank>('GET', `/v1/sites/${id(siteId)}/paths${query({ from: r.from, to: r.to, offset })}`),
+  events: (siteId: string, r: Range, limit: number) =>
+    request<PathRank>('GET', `/v1/sites/${id(siteId)}/paths${query({ from: r.from, to: r.to, event: true, limit })}`),
   dimension: (siteId: string, kind: string, r: Range) =>
     request<ValueRank>('GET', `/v1/sites/${id(siteId)}/dimensions/${id(kind)}${query(r)}`),
 }
