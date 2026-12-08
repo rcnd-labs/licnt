@@ -93,38 +93,50 @@ deploy/rollback.sh <리비전>
 
 ## 지정 시점 복원
 
-복제본은 최근 72시간(`REPLICA_RETENTION`)의 시점을 보관합니다. 그보다 앞으로는 복원할 수 없습니다.
+실수로 지웠거나 잘못 바꾼 내용을 **그 전 시점으로 되돌립니다.** 복제본은 최근 72시간(`REPLICA_RETENTION`)을 보관합니다.
 
-로컬에서 GCS 를 읽고 쓰려면 한 번 `gcloud auth application-default login` 을 합니다.
+흐름: 과거 시점을 파일로 꺼냄 → 버킷의 새 폴더에 올림 → 서비스가 새 폴더를 보게 함. **기존 복제본은 지우거나 덮어쓰지 않습니다.**
 
-### 1. 파일로 복원해 확인 (서비스에 영향 없음)
+### 1. 준비
 
 ```sh
+gcloud auth application-default login   # 처음 한 번. 내 맥에서 버킷을 읽고 쓴다
 source deploy/env.sh
 go build -o bin/ ./cmd/licnt-tool
-bin/licnt-tool restore --replica "$REPLICA_URL" --at 2026-12-08T15:00:00+09:00 --out /tmp/restored.db
+```
+
+### 2. 과거 시점을 파일로 꺼내기 (서비스는 그대로)
+
+되돌릴 시각을 정합니다. 한국 시간은 끝에 `+09:00` 을 붙입니다.
+
+```sh
+T=2026-12-08T15:00:00+09:00
+bin/licnt-tool restore --replica "$REPLICA_URL" --at "$T" --out /tmp/restored.db
+```
+
+(선택) 올리기 전에 내용을 보려면 **사본**으로 로컬 서버를 띄워 `http://localhost:8080/` 을 봅니다. 로그인하려면 `.env` 에 로컬용 비밀값이 필요합니다. (`../README.md` 의 "개발")
+
+```sh
 cp /tmp/restored.db /tmp/check.db
 STORE_PATH=/tmp/check.db REPLICA_URL= make run
 ```
 
-`http://localhost:8080/` 에서 내용을 확인합니다. 로그인하려면 `.env` 에 로컬용 관리자 비밀값을 둡니다. (`../README.md` 의 "개발") 확인용 서버는 사본(`check.db`)으로 띄워 `restored.db` 를 바꾸지 않습니다.
-
-### 2. 서비스를 그 시점으로 되돌리기
-
-**기존 복제본은 지우거나 덮어쓰지 않습니다.** 복원한 파일을 새 경로에 올리고 서비스가 그 경로를 보게 합니다.
+### 3. 새 폴더에 올리고 서비스를 바꾸기
 
 ```sh
-export NEW_REPLICA_URL="gs://${BUCKET}/restored-$(date +%Y%m%d-%H%M)"
-bin/licnt-tool publish --db /tmp/restored.db --replica "$NEW_REPLICA_URL"
-gcloud run services update "$SERVICE" --project "$GCP_PROJECT" --region "$GCP_REGION" \
-  --update-env-vars "REPLICA_URL=${NEW_REPLICA_URL}"
-gcloud run services update-traffic "$SERVICE" --project "$GCP_PROJECT" --region "$GCP_REGION" --to-latest   # 롤백한 적이 있어도 새 설정이 적용되게
+NEW="gs://${BUCKET}/restored-$(date +%Y%m%d-%H%M)"
+bin/licnt-tool publish --db /tmp/restored.db --replica "$NEW"
+gcloud run services update "$SERVICE" --project "$GCP_PROJECT" --region "$GCP_REGION" --update-env-vars "REPLICA_URL=$NEW"
+gcloud run services update-traffic "$SERVICE" --project "$GCP_PROJECT" --region "$GCP_REGION" --to-latest   # 롤백한 적이 있어도 적용되게
+echo "$NEW"
 ```
 
-- `deploy/env.sh` 의 `REPLICA_URL` 도 새 경로로 고칩니다. **고치지 않으면 다음 배포가 예전 복제본으로 돌아갑니다.**
-- 복원 시점 뒤에 수집한 히트와 바꾼 설정은 없어집니다.
-- 문제가 없으면 예전 경로는 나중에 직접 지웁니다.
-- 복원한 파일(`/tmp/restored.db`, `/tmp/check.db`)에는 통계와 토큰 해시가 있으므로 확인 뒤 지웁니다.
+### 4. 마무리
+
+- 서비스 화면에서 되돌린 내용을 확인합니다. 그 시점 뒤에 수집한 히트와 바꾼 설정은 없습니다.
+- **`deploy/env.sh` 의 `REPLICA_URL` 을 새 폴더로 고칩니다. 고치지 않으면 다음 배포가 예전 복제본으로 돌아갑니다.**
+- 파일에는 통계와 토큰 해시가 있으므로 지웁니다: `rm -f /tmp/restored.db /tmp/check.db`
+- 예전 폴더는 문제가 없다고 판단한 뒤 직접 지웁니다.
 
 ## 비밀값 교체
 
