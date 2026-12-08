@@ -2,12 +2,14 @@
 
 쿠키를 쓰지 않는 경량 웹 방문 분석 서비스입니다. Cloud Run + SQLite + Litestream 을 대상으로 합니다.
 
-현재(v0.1 M2)는 저장소 계층과 최소 수집을 제공합니다.
+현재(v0.2 진행 중)는 수집과 집계를 제공합니다.
 
-- `GET|POST /count` : 히트를 받아 메모리에 모았다가 DB 에 반영합니다. (GET 은 1x1 GIF, POST 는 204)
+- `GET /count.js` : 추적 스크립트입니다. `<script async src="https://<host>/count.js" data-site-code="SITE_CODE"></script>`
+- `GET|POST /count` : 히트를 받아 메모리에 모았다가 DB 에 반영합니다. (GET 은 1x1 GIF, POST 는 204) 봇과 미리 읽기 요청은 세지 않습니다.
+- 쿠키 없이 방문자 해시로 방문 수를 세고, 경로·유입 경로·브라우저·운영체제·화면 크기·언어로 집계합니다.
 - `GET /health/check` : 복원이 끝나고 DB 에 접근할 수 있으면 200 입니다.
 - 복제본(Litestream)에서 복원하고, 작성 권한(임대)을 가진 인스턴스만 씁니다. 복제본 URL 이 없으면 복제하지 않습니다.
-- 조회 API, 관리 API, 인증, 방문 수 집계는 아직 없습니다.
+- 조회 API, 관리 API, 인증, 관리자 화면은 아직 없습니다.
 
 ## 개발
 
@@ -18,7 +20,7 @@
 go work use ./rcnd-licnt
 
 # rcnd-licnt 에서
-make check    # build, vet, gofmt 검사, test (의존 규칙 포함)
+make check    # build, vet, gofmt 검사, test (의존 규칙 포함), count.js 테스트와 크기 검사 (Node 필요)
 make run      # 로컬 실행 (기본 포트 8080, 복제 없음)
 curl http://localhost:8080/health/check
 ```
@@ -27,7 +29,7 @@ curl http://localhost:8080/health/check
 
 ```sh
 TEST_SITE_CODE=demo REPLICA_URL=file://$PWD/.replica make run
-curl -i "http://localhost:8080/count?site_code=demo&path=/post/1"
+curl -i -A "Mozilla/5.0" "http://localhost:8080/count?site_code=demo&path=/post/1"   # curl 의 기본 User-Agent 는 봇으로 봅니다
 ```
 
 ## 설정
@@ -49,6 +51,7 @@ curl -i "http://localhost:8080/count?site_code=demo&path=/post/1"
 ```
 cmd/licnt            서버 진입점
 internal/runner      앱 생명주기, 의존성 조립
+frontend             count.js (npm 프로젝트)
 internal/server      HTTP (수집, 상태 확인)
 internal/service/hit 히트 검증, 버퍼, 플러시
 internal/repository  데이터 접근의 입구 (읽기, 쓰기 직렬화, 작성 권한, 복원, 복제 확정)

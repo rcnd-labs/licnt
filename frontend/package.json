@@ -1,0 +1,14 @@
+{
+  "name": "licnt-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node check-size.js",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

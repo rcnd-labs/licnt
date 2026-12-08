@@ -3,6 +3,7 @@
 app_id: licnt-local
 server:
   port: 8080
+  script_max_age: 1h # count.js 의 캐시 허용 시간
 store:
   # 로컬 DB 파일. 복제본이 원본이고 이 파일은 복원한 사본이다. (Cloud Run 은 파일시스템이 메모리라서 DB 크기가 메모리를 쓴다)
   path: /tmp/licnt/licnt.db
@@ -22,6 +23,10 @@ hit:
   buffer_max_hits: 10000 # 플러시에 실패해 쌓일 수 있는 상한. 넘으면 새 히트를 버린다
   flush_timeout: 10s
 collect:
+  session_ttl: 8h # 방문 유지 시간 (첫 히트부터)
+  salt_rotation: 8h # 솔트 교체 주기. session_ttl 보다 짧을 수 없다
+  rate_limit_per_minute: 120 # IP 별 수집 요청 상한. 0 은 제한 없음 (stage=prod 는 불가)
+  max_paths_per_site: 10000
   max_body_bytes: 4096
 # 아래 코드로 시험 사이트를 시작할 때 만든다. stage=prod 에서는 만들지 않는다.
 test_site:

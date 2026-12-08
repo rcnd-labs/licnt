@@ -27,7 +27,12 @@ func start(t *testing.T, ctx context.Context, handler http.Handler) (*Runner, st
 
 func get(url string) (int, string, error) {
 	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
-	res, err := client.Get(url)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return 0, "", err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 Chrome/140.0") // Go 의 기본값은 봇으로 걸러진다
+	res, err := client.Do(req)
 	if err != nil {
 		return 0, "", err
 	}

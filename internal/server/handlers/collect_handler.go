@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/labstack/echo/v5"
 
@@ -24,15 +25,40 @@ type Collector interface {
 // Collect 는 수집(collect) 그룹의 핸들러이다. (`/count`)
 type Collect struct {
 	collector Collector
+	opts      CollectOptions
 	maxBody   int64
 }
 
-// NewCollect 는 수집 핸들러를 만든다. maxBody 가 0 이하이면 기본 상한을 쓴다.
-func NewCollect(collector Collector, maxBody int64) *Collect {
+// CollectOptions 는 수집 핸들러의 설정이다.
+type CollectOptions struct {
+	MaxBodyBytes   int64         // 0 이하이면 기본 상한
+	TrustForwarded bool          // 방문자 IP 를 X-Forwarded-For 의 마지막 값에서 읽는다 (Cloud Run)
+	Script         []byte        // count.js. 비어 있으면 404
+	ScriptMaxAge   time.Duration // count.js 의 캐시 허용 시간. 0 이하이면 1시간
+}
+
+// NewCollect 는 수집 핸들러를 만든다.
+func NewCollect(collector Collector, opts CollectOptions) *Collect {
+	maxBody := opts.MaxBodyBytes
 	if maxBody <= 0 {
 		maxBody = DefaultMaxBodyBytes
 	}
-	return &Collect{collector: collector, maxBody: maxBody}
+	if opts.ScriptMaxAge <= 0 {
+		opts.ScriptMaxAge = time.Hour
+	}
+	return &Collect{collector: collector, opts: opts, maxBody: maxBody}
+}
+
+// GetScript 는 추적 스크립트(count.js)를 돌려준다.
+func (h *Collect) GetScript(c *echo.Context) error {
+	if len(h.opts.Script) == 0 {
+		return c.NoContent(http.StatusNotFound)
+	}
+	hd := c.Response().Header()
+	hd.Set("Cache-Control", "public, max-age="+strconv.Itoa(int(h.opts.ScriptMaxAge.Seconds())))
+	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("Cross-Origin-Resource-Policy", "cross-origin")
+	return c.Blob(http.StatusOK, "text/javascript; charset=utf-8", h.opts.Script)
 }
 
 // 1x1 투명 GIF. 이미지 픽셀(GET)의 응답이다.
@@ -48,6 +74,9 @@ type hitBody struct {
 	SiteCode string `json:"site_code"`
 	Path     string `json:"path"`
 	Event    bool   `json:"event"`
+
+	Referrer    string `json:"referrer"`
+	ScreenWidth int    `json:"screen_width"`
 }
 
 // setCORS 는 수집 응답을 어느 출처의 브라우저에서도 받을 수 있게 한다.
@@ -71,7 +100,9 @@ func (h *Collect) parseHitReq(w http.ResponseWriter, r *http.Request) (model.Hit
 	if r.Method == http.MethodGet {
 		q := r.URL.Query()
 		ev, _ := strconv.ParseBool(q.Get("event"))
-		return model.HitReq{SiteCode: q.Get("site_code"), Path: q.Get("path"), Event: ev}, nil
+		width, _ := strconv.Atoi(q.Get("screen_width"))
+		return model.HitReq{SiteCode: q.Get("site_code"), Path: q.Get("path"), Event: ev,
+			Referrer: q.Get("referrer"), ScreenWidth: width}, nil
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, h.maxBody))
 	if err != nil {
@@ -84,7 +115,20 @@ func (h *Collect) parseHitReq(w http.ResponseWriter, r *http.Request) (model.Hit
 	if err := json.Unmarshal(body, &b); err != nil {
 		return model.HitReq{}, model.NewError(model.CodeBadRequest, "invalid json", err)
 	}
-	return model.HitReq{SiteCode: b.SiteCode, Path: b.Path, Event: b.Event}, nil
+	return model.HitReq{SiteCode: b.SiteCode, Path: b.Path, Event: b.Event,
+		Referrer: b.Referrer, ScreenWidth: b.ScreenWidth}, nil
+}
+
+// readHeaders 는 요청 헤더에서 얻는 값을 채운다.
+func (h *Collect) readHeaders(r *http.Request, in *model.HitReq) {
+	in.IP = model.Private(ClientIP(r, h.opts.TrustForwarded))
+	in.UserAgent = model.Private(r.UserAgent())
+	in.AcceptLanguage = r.Header.Get("Accept-Language")
+	in.Origin = r.Header.Get("Origin")
+	if in.Origin == "" || in.Origin == "null" {
+		in.Origin = r.Referer()
+	}
+	in.Prefetch = isPrefetch(r.Header)
 }
 
 // CountHit 은 히트 수집(CountHit)에 응답한다. 오류는 본문 없이 상태 코드로만 알린다.
@@ -95,6 +139,7 @@ func (h *Collect) CountHit(c *echo.Context) error {
 	r := c.Request()
 	in, err := h.parseHitReq(c.Response(), r)
 	if err == nil {
+		h.readHeaders(r, &in)
 		err = h.collector.Record(r.Context(), in)
 	}
 	if err != nil {

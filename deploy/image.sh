@@ -18,6 +18,7 @@ build="licnt-${lic}+common-${com}"
 
 out="$root/bin/dist"
 rm -rf "$out" && mkdir -p "$out"
+make -C "$root" web
 (cd "$root" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
   go build -trimpath -tags timetzdata \
   -ldflags "-s -w -X main.build=${build}" -o "$out/licnt" ./cmd/licnt)

@@ -7,6 +7,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/gtcheols/rcnd-common/clocks"
 
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 )
@@ -110,7 +113,7 @@ func TestCountHitGet(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/gif" || !strings.HasPrefix(rec.Body.String(), "GIF89a") {
 		t.Fatalf("status=%d type=%q", rec.Code, rec.Header().Get("Content-Type"))
 	}
-	if len(c.got) != 1 || c.got[0] != (model.HitReq{SiteCode: "abc", Path: "/a?x", Event: true}) {
+	if len(c.got) != 1 || c.got[0].SiteCode != "abc" || c.got[0].Path != "/a?x" || !c.got[0].Event {
 		t.Fatalf("받은 히트 = %+v", c.got)
 	}
 	if rec.Header().Get("Access-Control-Allow-Origin") != "*" || rec.Header().Get("Cache-Control") != "no-store" {
@@ -125,7 +128,7 @@ func TestCountHitPost(t *testing.T) {
 		if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
 			t.Fatalf("%s: status=%d body=%q", name, rec.Code, rec.Body)
 		}
-		if len(c.got) != 1 || c.got[0] != (model.HitReq{SiteCode: "abc", Path: "/b"}) {
+		if len(c.got) != 1 || c.got[0].SiteCode != "abc" || c.got[0].Path != "/b" || c.got[0].Event {
 			t.Fatalf("%s: 받은 히트 = %+v", name, c.got)
 		}
 	}
@@ -161,5 +164,51 @@ func TestCountPreflight(t *testing.T) {
 	if rec.Code != http.StatusNoContent || rec.Header().Get("Access-Control-Allow-Headers") != "Content-Type" ||
 		rec.Header().Get("Access-Control-Allow-Origin") != "*" {
 		t.Fatalf("status=%d header=%v", rec.Code, rec.Header())
+	}
+}
+
+func TestCountHitReadsRequest(t *testing.T) {
+	c := &fakeCollector{}
+	h := New(Deps{Collector: c, TrustForwarded: true})
+	w := serve(h, http.MethodPost, "/count", `{"site_code":"s","path":"/a","referrer":"https://r.example/","screen_width":390}`,
+		"User-Agent", "UA/1", "Accept-Language", "ko", "Origin", "https://blog.example",
+		"X-Forwarded-For", "203.0.113.7", "Sec-Purpose", "prefetch")
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("status = %d", w.Code)
+	}
+	got := c.got[0]
+	if got.Referrer != "https://r.example/" || got.ScreenWidth != 390 || string(got.UserAgent) != "UA/1" ||
+		string(got.IP) != "203.0.113.7" || got.AcceptLanguage != "ko" || got.Origin != "https://blog.example" || !got.Prefetch {
+		t.Fatalf("HitReq = referrer %q width %d lang %q origin %q prefetch %v", got.Referrer, got.ScreenWidth, got.AcceptLanguage, got.Origin, got.Prefetch)
+	}
+}
+
+func TestRateLimit(t *testing.T) {
+	clk := clocks.NewFakeClock(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	h := New(Deps{Collector: &fakeCollector{}, Clock: clk, RateLimitPerMinute: 2, TrustForwarded: true})
+	hit := func(ip string) int {
+		return serve(h, http.MethodGet, "/count?site_code=s&path=/a", "", "X-Forwarded-For", ip).Code
+	}
+	for i, want := range []int{200, 200, 429} {
+		if got := hit("203.0.113.1"); got != want {
+			t.Fatalf("%d 번째 = %d, want %d", i+1, got, want)
+		}
+	}
+	if got := hit("203.0.113.2"); got != 200 {
+		t.Fatalf("다른 IP = %d", got)
+	}
+	clk.Advance(time.Minute)
+	if got := hit("203.0.113.1"); got != 200 {
+		t.Fatalf("1분 뒤 = %d", got)
+	}
+}
+
+func TestGetScript(t *testing.T) {
+	w := serve(New(Deps{Script: []byte("x()"), ScriptMaxAge: time.Hour}), http.MethodGet, "/count.js", "")
+	if w.Code != http.StatusOK || w.Body.String() != "x()" || w.Header().Get("Cache-Control") != "public, max-age=3600" {
+		t.Fatalf("status=%d body=%q cache=%q", w.Code, w.Body.String(), w.Header().Get("Cache-Control"))
+	}
+	if w := serve(New(Deps{}), http.MethodGet, "/count.js", ""); w.Code != http.StatusNotFound {
+		t.Fatalf("스크립트 없음 = %d", w.Code)
 	}
 }
