@@ -25,6 +25,7 @@ import (
 	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/store/sqlite"
 	"github.com/gtcheols/rcnd-licnt/internal/server"
+	"github.com/gtcheols/rcnd-licnt/internal/server/handlers"
 	"github.com/gtcheols/rcnd-licnt/internal/service/admin"
 	"github.com/gtcheols/rcnd-licnt/internal/service/auth"
 	"github.com/gtcheols/rcnd-licnt/internal/service/hit"
@@ -150,6 +151,7 @@ func (r *Runner) assemble(conf *config.ConfigVo) error {
 		deps.Sites, deps.Tokens = adm, adm
 		deps.TokenAuth = auth.NewTokens(r.repo)
 		deps.Stats = stats.New(r.repo, r.hits, nil)
+		deps.Storage = handlers.NewStorage(r.repo.Status, r.hits.Status, int64(conf.StoreMaxSizeMB)<<20)
 	}
 	if r.repo != nil {
 		deps.Health = r.repo.Ping

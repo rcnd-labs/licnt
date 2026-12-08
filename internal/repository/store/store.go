@@ -54,6 +54,9 @@ type StatsReader interface {
 // StatsWriter 는 집계를 쓴다.
 type StatsWriter interface {
 	ApplyDelta(ctx context.Context, d model.Delta) error
+	// DeleteStatsBefore 는 사이트의 before 앞 시간 집계와 beforeDay(YYYY-MM-DD) 앞 항목 집계를
+	// limit 행까지 지우고 지운 수를 돌려준다. 누적 카운터는 지우지 않는다.
+	DeleteStatsBefore(ctx context.Context, siteID string, before time.Time, beforeDay string, limit int) (int, error)
 }
 
 // SessionReader 는 방문 판정 값을 읽는다.

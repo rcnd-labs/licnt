@@ -14,7 +14,7 @@ import (
 )
 
 // ScreenPaths 는 index.html 을 돌려주는 화면 경로이다. frontend/src/router.ts 의 경로와 같아야 한다.
-var ScreenPaths = []string{"/login", "/", "/sites/new", "/sites/:siteId", "/sites/:siteId/settings", "/tokens"}
+var ScreenPaths = []string{"/login", "/", "/sites/new", "/sites/:siteId", "/sites/:siteId/settings", "/tokens", "/system"}
 
 // 화면은 같은 출처의 파일과 API 만 쓴다. 스타일의 'unsafe-inline' 은 Vuetify 가 테마를 <style> 로 넣기 때문이다.
 const screenCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +

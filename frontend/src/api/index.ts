@@ -7,12 +7,12 @@ export interface SiteSummary {
 }
 export interface SiteDetail {
   site_id: string; site_code: string; name: string; domain: string; timezone: string
-  counter_enabled: boolean; install_snippet: string
+  counter_enabled: boolean; install_snippet: string; retention_days: number
   restrict_domain: boolean; exclude_localhost: boolean; excluded_ips: string[]
 }
 export interface SiteInfo { site_id: string; name: string; domain: string; timezone: string; has_data: boolean }
 export interface SiteInput {
-  name?: string; domain?: string; timezone?: string; counter_enabled?: boolean
+  name?: string; domain?: string; timezone?: string; retention_days?: number; counter_enabled?: boolean
   restrict_domain?: boolean; exclude_localhost?: boolean; excluded_ips?: string[]
 }
 export interface Summary {
@@ -24,6 +24,11 @@ export interface ValueRank { total: Count; items: ({ value: string } & Count)[];
 export interface Token {
   token_id: string; name: string; site_id: string
   created_at: string; revoked_at: string | null
+}
+export interface Storage {
+  db_size_bytes: number; max_size_bytes: number; writer: boolean
+  last_flush_at: string | null; last_replication_at: string | null; replication_ok: boolean
+  buffered_hits: number; dropped_hits: number
 }
 export interface Range { from: string; to: string; path?: string }
 
@@ -41,6 +46,8 @@ export const api = {
   site: (siteId: string) => request<SiteDetail>('GET', `/v1/admin/sites/${id(siteId)}`),
   createSite: (input: SiteInput) => request<SiteDetail>('POST', '/v1/admin/sites', input),
   updateSite: (siteId: string, input: SiteInput) => request<SiteDetail>('PATCH', `/v1/admin/sites/${id(siteId)}`, input),
+  deleteSite: (siteId: string) => request<void>('DELETE', `/v1/admin/sites/${id(siteId)}`),
+  storage: () => request<Storage>('GET', '/v1/admin/storage'),
   info: (siteId: string) => request<SiteInfo>('GET', `/v1/sites/${id(siteId)}`),
   summary: (siteId: string, r: Range) => request<Summary>('GET', `/v1/sites/${id(siteId)}/summary${query(r)}`),
   paths: (siteId: string, r: Range, offset: number) =>

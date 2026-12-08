@@ -59,6 +59,7 @@ curl -b .cookie http://localhost:8080/v1/sites/<site_id>/summary
 |---|---|---|
 | 포트 | 환경변수 `PORT`, `config/app.yaml` 의 `server.port` | 8080 |
 | 실행 환경 | 환경변수 `APP_STAGE` | `local` |
+| DB 크기 경고 기준(MB) | 환경변수 `STORE_MAX_SIZE_MB` | `150` |
 | 로컬 DB 파일 | 환경변수 `STORE_PATH` | 임시 디렉터리의 `licnt/licnt.db` |
 | 복제본 위치 | 환경변수 `REPLICA_URL` (`gs://버킷/경로` 또는 파일 경로) | 없음 (복제하지 않음, `stage=prod` 에서는 필수) |
 | 서비스 주소 | 환경변수 `SERVER_BASE_URL` (설치 코드, 출처 확인) | 요청의 주소 |

@@ -33,9 +33,10 @@ type Deps struct {
 	Tokens        handlers.TokenAdmin // nil 이면 토큰 관리 경로를 등록하지 않는다
 	TokenAuth     TokenAuthenticator  // nil 이면 통계는 관리자 세션으로만 조회한다
 	Stats         StatsService
-	BaseURL       string        // 설치 코드의 주소와 출처 확인
-	SecureCookie  bool          // 세션 쿠키를 HTTPS 로만 보낸다
-	CounterMaxAge time.Duration // GetCounter 의 캐시 허용 시간
+	BaseURL       string            // 설치 코드의 주소와 출처 확인
+	SecureCookie  bool              // 세션 쿠키를 HTTPS 로만 보낸다
+	CounterMaxAge time.Duration     // GetCounter 의 캐시 허용 시간
+	Storage       *handlers.Storage // nil 이면 시스템 상태 경로를 등록하지 않는다
 }
 
 // StatsService 는 통계, 카운터, 사이트 방문 요약을 제공한다. *stats.Service 가 구현한다.
@@ -96,6 +97,10 @@ func New(d Deps) http.Handler {
 	e.GET("/v1/admin/sites/:siteId", adm.GetSite, noStore, session)
 	e.PATCH("/v1/admin/sites/:siteId", adm.UpdateSite, noStore, session, csrf)
 	e.DELETE("/v1/admin/sites/:siteId", adm.DeleteSite, noStore, session, csrf)
+
+	if d.Storage != nil {
+		e.GET("/v1/admin/storage", d.Storage.GetStorage, noStore, session)
+	}
 
 	if d.Tokens != nil {
 		tok := handlers.NewTokenAdmin(d.Tokens)

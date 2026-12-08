@@ -1,3 +1,4 @@
+import { ago, megabytes } from './format'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, errorText, request, setUnauthorizedHandler } from '../api/client'
 import { externalLink, middle, safeRedirect, ticks, timeLabel, valueLabel } from './format'
@@ -76,5 +77,16 @@ describe('api', () => {
     respond(500, { code: 'INTERNAL_ERROR', request_id: 'r1' })
     const err = await request('GET', '/x').catch((e) => e)
     expect(errorText(err)).toContain('r1')
+  })
+})
+
+describe('시스템 상태 표시', () => {
+  it('크기와 지난 시간', () => {
+    expect(megabytes(1.5 * (1 << 20))).toBe('1.5 MB')
+    expect(megabytes(158 * (1 << 20))).toBe('158 MB')
+    const now = new Date('2026-12-08T12:00:00Z')
+    expect(ago(new Date('2026-12-08T11:59:20Z'), now)).toBe('40초 전')
+    expect(ago(new Date('2026-12-08T11:39:00Z'), now)).toBe('21분 전')
+    expect(ago(new Date('2026-12-06T11:00:00Z'), now)).toBe('2일 전')
   })
 })
