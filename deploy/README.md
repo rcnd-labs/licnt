@@ -12,8 +12,32 @@
 
 처음 한 번만 합니다.
 
+> zsh(macOS 기본)에서 `#` 주석이 있는 줄을 붙여 넣으려면 먼저 `setopt interactivecomments` 를 실행합니다.
+
+### 1. 환경값 정하기
+
 ```sh
-cp deploy/env.example deploy/env.sh    # 값을 채운다
+cp deploy/env.example deploy/env.sh
+```
+
+`deploy/env.sh` 를 편집기로 열어 값을 바꿉니다. `GCP_PROJECT` 만 이미 있는 프로젝트의 ID 이고, 나머지는 **앞으로 만들 리소스에 붙일 이름**을 직접 정하는 것입니다.
+
+| 값 | 뜻 | 정하는 법 |
+|---|---|---|
+| `GCP_PROJECT` | 사용할 GCP 프로젝트 ID | `gcloud projects list` 의 `PROJECT_ID` |
+| `GCP_REGION` | 서비스와 버킷의 리전 | 그대로 두어도 됩니다 |
+| `AR_REPO` | 이미지 저장소 이름 | 새 이름. 이미 있는 저장소를 쓰면 아래의 `repositories create` 는 건너뜁니다 |
+| `SERVICE` | Cloud Run 서비스 이름 | 새 이름. 이미 있는 이름이면 **그 서비스를 덮어씁니다** |
+| `SERVICE_ACCOUNT` | 서비스가 쓸 계정 | `@` 앞의 이름만 정합니다 (영문 소문자·숫자·`-`, 6~30자) |
+| `BUCKET` | 복제본 버킷 | 전 세계에서 하나뿐인 이름 (프로젝트 ID 를 앞에 붙이면 됩니다) |
+| `REPLICA_URL` | 버킷 안의 복제본 경로 | 그대로 두어도 됩니다 |
+| `..._SECRET` | Secret Manager 의 비밀 이름 | 새 이름. **비밀번호 값이 아닙니다** |
+
+### 2. 리소스 만들기
+
+터미널을 새로 열면 `source deploy/env.sh` 를 다시 실행합니다.
+
+```sh
 source deploy/env.sh
 gcloud config set project "$GCP_PROJECT"
 
@@ -31,7 +55,9 @@ gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" \
   --member="serviceAccount:${SERVICE_ACCOUNT}" --role=roles/storage.objectAdmin
 ```
 
-관리자 비밀번호 해시와 세션 키를 Secret Manager 에 둡니다. 값은 파일이나 명령줄에 남기지 않습니다.
+### 3. 비밀값 넣기
+
+관리자 비밀번호 해시와 세션 키를 Secret Manager 에 둡니다. 첫 명령에서 묻는 비밀번호가 새 서비스의 로그인 비밀번호입니다. 값은 파일이나 명령줄에 남기지 않습니다.
 
 ```sh
 go build -o bin/ ./cmd/licnt-tool
