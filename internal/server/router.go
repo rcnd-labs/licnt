@@ -24,6 +24,21 @@ type Deps struct {
 	RateLimitPerMinute int           // IP 별 수집 요청 상한. 0 은 제한 없음
 	Script             []byte        // count.js
 	ScriptMaxAge       time.Duration // count.js 의 캐시 허용 시간
+
+	// 관리·통계·카운터. nil 이면 해당 경로를 등록하지 않는다. (Auth 가 nil 이면 /v1 은 로그인할 수 없다)
+	Auth          handlers.Authenticator
+	Sites         handlers.SiteAdmin
+	Stats         StatsService
+	BaseURL       string        // 설치 코드의 주소와 출처 확인
+	SecureCookie  bool          // 세션 쿠키를 HTTPS 로만 보낸다
+	CounterMaxAge time.Duration // GetCounter 의 캐시 허용 시간
+}
+
+// StatsService 는 통계, 카운터, 사이트 방문 요약을 제공한다. *stats.Service 가 구현한다.
+type StatsService interface {
+	handlers.StatsQuery
+	handlers.CounterQuery
+	handlers.VisitCounter
 }
 
 // New 는 licnt 의 모든 경로를 처리하는 핸들러를 만든다. 반환값은 Echo 이지만 http.Handler 로만 다룬다.
@@ -49,5 +64,33 @@ func New(d Deps) http.Handler {
 	e.GET("/count", collect.CountHit, limit)
 	e.POST("/count", collect.CountHit, limit)
 	e.OPTIONS("/count", collect.CountPreflight)
+
+	authn := handlers.NewAuth(d.Auth, d.SecureCookie)
+	csrf := sameOrigin(d.BaseURL)
+	loginLimit := rateLimit(loginPerMinute, d.Clock, func(c *echo.Context) string {
+		return handlers.ClientIP(c.Request(), d.TrustForwarded)
+	})
+	e.POST("/v1/auth/login", authn.Login, noStore, csrf, loginLimit)
+	e.POST("/v1/auth/logout", authn.Logout, noStore, csrf)
+
+	if d.Sites == nil || d.Stats == nil {
+		return e
+	}
+	counter := handlers.NewCounter(d.Stats, d.CounterMaxAge)
+	e.GET("/counter", counter.GetCounter, limit)
+
+	session := requireSession(d.Auth)
+	adm := handlers.NewAdmin(d.Sites, d.Stats, d.BaseURL, d.TrustForwarded)
+	e.GET("/v1/admin/sites", adm.ListSites, noStore, session)
+	e.POST("/v1/admin/sites", adm.CreateSite, noStore, session, csrf)
+	e.GET("/v1/admin/sites/:siteId", adm.GetSite, noStore, session)
+	e.PATCH("/v1/admin/sites/:siteId", adm.UpdateSite, noStore, session, csrf)
+	e.DELETE("/v1/admin/sites/:siteId", adm.DeleteSite, noStore, session, csrf)
+
+	st := handlers.NewStats(d.Stats)
+	e.GET("/v1/sites/:siteId", st.GetSiteInfo, noStore, session)
+	e.GET("/v1/sites/:siteId/summary", st.GetSummary, noStore, session)
+	e.GET("/v1/sites/:siteId/paths", st.ListPaths, noStore, session)
+	e.GET("/v1/sites/:siteId/dimensions/:kind", st.ListDimension, noStore, session)
 	return e
 }

@@ -114,3 +114,49 @@ func (q *queries) CountPaths(ctx context.Context, siteID string, event bool) (in
 		dbs.P{"site": siteID, "ev": b2i(event)})
 	return r.N, err
 }
+
+type pathRow struct {
+	Path   string `db:"path"`
+	Views  int64  `db:"views"`
+	Visits int64  `db:"visits"`
+}
+
+// SelectPaths 는 [From, To) 의 경로별 합계를 읽는다. 정렬과 자르기는 호출한 쪽이 한다. (미반영분을 합친 뒤에)
+func (q *queries) SelectPaths(ctx context.Context, qry model.Query) ([]model.PathRow, error) {
+	rows, err := dbs.Select[pathRow](ctx, q.db, `
+		SELECT path, sum(views) AS views, sum(visits) AS visits FROM page_stat
+		WHERE site_id = :site AND is_event = :ev AND path <> '' AND hour >= :from AND hour < :to
+		GROUP BY path`,
+		dbs.P{"site": qry.SiteID, "ev": b2i(qry.IsEvent), "from": qry.From.Unix(), "to": qry.To.Unix()})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.PathRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, model.PathRow{Path: r.Path, Views: r.Views, Visits: r.Visits})
+	}
+	return out, nil
+}
+
+type valueRow struct {
+	Value  string `db:"value"`
+	Views  int64  `db:"views"`
+	Visits int64  `db:"visits"`
+}
+
+// SelectDimension 은 기간의 항목 값별 합계를 읽는다.
+func (q *queries) SelectDimension(ctx context.Context, qry model.DimQuery) ([]model.ValueRow, error) {
+	rows, err := dbs.Select[valueRow](ctx, q.db, `
+		SELECT value, sum(views) AS views, sum(visits) AS visits FROM dim_stat
+		WHERE site_id = :site AND kind = :kind AND path = :path AND day >= :from AND day <= :to
+		GROUP BY value`,
+		dbs.P{"site": qry.SiteID, "kind": string(qry.Kind), "path": qry.Path, "from": qry.FromDay, "to": qry.ToDay})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.ValueRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, model.ValueRow{Value: r.Value, Views: r.Views, Visits: r.Visits})
+	}
+	return out, nil
+}

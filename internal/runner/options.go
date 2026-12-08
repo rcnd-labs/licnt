@@ -37,9 +37,12 @@ func Options() []apps.AppOption {
 		apps.WithCustEnv(config.KeyCollectRateLimit, "COLLECT_RATE_LIMIT_PER_MINUTE", "collect requests per minute per ip (0 = unlimited, not in prod)"),
 		apps.WithCustEnv(config.KeyCollectMaxPaths, "COLLECT_MAX_PATHS_PER_SITE", "max distinct paths per site"),
 		apps.WithCustEnv(config.KeyServerScriptMaxAge, "SERVER_SCRIPT_MAX_AGE", "count.js cache max age (duration)"),
-		apps.WithCustEnv(config.KeyTestSiteCode, "TEST_SITE_CODE", "create a test site with this code (not in prod)"),
-		apps.WithCustEnv(config.KeyTestSiteName, "TEST_SITE_NAME", "test site name"),
-		apps.WithCustEnv(config.KeyTestSiteDomain, "TEST_SITE_DOMAIN", "test site domain"),
+		apps.WithCustEnv(config.KeyServerBaseURL, "SERVER_BASE_URL", "public url of this service (https://host)"),
+		apps.WithCustEnv(config.KeyAdminPasswordHash, "ADMIN_PASSWORD_HASH", "admin password hash (secret, licnt-tool hash-password)"),
+		apps.WithCustEnv(config.KeyAdminSessionKey, "ADMIN_SESSION_KEY", "session signing key (secret, 32+ bytes)"),
+		apps.WithCustEnv(config.KeyAdminSessionTTL, "ADMIN_SESSION_TTL", "admin session lifetime (duration)"),
+		apps.WithCustEnv(config.KeyCounterCacheMaxAge, "COUNTER_CACHE_MAX_AGE", "counter api cache max age (duration)"),
+		apps.WithCustEnv(config.KeyStatsRetentionDays, "STATS_DEFAULT_RETENTION_DAYS", "default retention days of a new site"),
 		apps.WithLoggerInitializer(loggerInitializer()),
 	}
 }

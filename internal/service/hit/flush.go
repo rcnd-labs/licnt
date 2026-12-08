@@ -74,23 +74,37 @@ func (h *Recorder) flush(ctx context.Context, detach bool) error {
 	return err
 }
 
-// apply 는 히트의 방문을 판정하고 합산해 트랜잭션에 반영한다. 삭제된 사이트의 히트는 버리고 그 사이트 수를 돌려준다.
+// apply 는 히트를 판정·합산해 트랜잭션에 반영한다. 삭제된 사이트의 히트는 버리고 그 사이트 수를 돌려준다.
 // 방문 판정은 최신 DB 를 보아야 하므로 작성 권한을 가진 쓰기 안에서 한다.
 func (h *Recorder) apply(ctx context.Context, tx store.Tx, hits []model.Hit) (int, error) {
-	v, err := newVisits(ctx, tx, h.opts.SessionTTL, h.opts.SaltRotation)
+	d, deleted, err := h.sum(ctx, tx, hits)
 	if err != nil {
 		return 0, err
+	}
+	if !d.IsEmpty() {
+		if err := tx.ApplyDelta(ctx, d); err != nil {
+			return 0, err
+		}
+	}
+	return deleted, tx.DeleteExpiredVisits(ctx, h.opts.Clock.Now(), expiredVisitsLimit)
+}
+
+// sum 은 히트의 방문을 판정해 DB 에 더할 집계를 만든다. 두 번째 값은 삭제된 사이트의 수이다.
+func (h *Recorder) sum(ctx context.Context, tx judge, hits []model.Hit) (model.Delta, int, error) {
+	d := newDelta()
+	v, err := newVisits(ctx, tx, h.opts.SessionTTL, h.opts.SaltRotation)
+	if err != nil {
+		return d, 0, err
 	}
 	paths := &pathLimit{tx: tx, max: h.opts.MaxPathsPerSite, known: map[pathKey]bool{}, counts: map[pathKey]int{}}
 	sites := map[string]bool{} // 사이트가 있는지
 	deleted := 0
-	d := newDelta()
 	for _, ht := range hits {
 		exists, checked := sites[ht.SiteID]
 		if !checked {
 			_, err := tx.GetSite(ctx, ht.SiteID)
 			if err != nil && !errors.Is(err, model.ErrSiteNotFound) {
-				return 0, err
+				return d, 0, err
 			}
 			exists = err == nil
 			sites[ht.SiteID] = exists
@@ -106,7 +120,7 @@ func (h *Recorder) apply(ctx context.Context, tx store.Tx, hits []model.Hit) (in
 		var targets []string
 		ok, err := paths.allow(ctx, ht.SiteID, ht.Path, ht.Event)
 		if err != nil {
-			return 0, err
+			return d, 0, err
 		}
 		if ok {
 			targets = append(targets, ht.Path)
@@ -117,17 +131,12 @@ func (h *Recorder) apply(ctx context.Context, tx store.Tx, hits []model.Hit) (in
 		for _, p := range targets {
 			visit, err := v.isNew(ctx, ht, p, ht.Event)
 			if err != nil {
-				return 0, err
+				return d, 0, err
 			}
 			add(d, ht, p, visit)
 		}
 	}
-	if !d.IsEmpty() {
-		if err := tx.ApplyDelta(ctx, d); err != nil {
-			return 0, err
-		}
-	}
-	return deleted, tx.DeleteExpiredVisits(ctx, h.opts.Clock.Now(), expiredVisitsLimit)
+	return d, deleted, nil
 }
 
 type pathKey struct {
@@ -137,7 +146,7 @@ type pathKey struct {
 
 // pathLimit 은 사이트의 경로 수 상한을 적용한다. (임의의 경로로 DB 가 늘어나는 것을 막는다)
 type pathLimit struct {
-	tx     store.Tx
+	tx     judge
 	max    int
 	known  map[pathKey]bool // 판정한 경로
 	counts map[pathKey]int  // 사이트(path 는 빈 값)의 경로 수

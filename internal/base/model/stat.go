@@ -47,6 +47,27 @@ type HourRow struct {
 	Count
 }
 
+// DimQuery 는 항목 집계의 조회 조건이다. 날짜는 사이트 시간대의 YYYY-MM-DD 이며 양끝을 포함한다.
+type DimQuery struct {
+	SiteID  string
+	Path    string // 빈 값이면 사이트 전체
+	Kind    Kind
+	FromDay string
+	ToDay   string
+}
+
+// PathRow 는 경로(이벤트이면 이름) 하나의 합계이다.
+type PathRow struct {
+	Path string
+	Count
+}
+
+// ValueRow 는 항목 값 하나의 합계이다.
+type ValueRow struct {
+	Value string
+	Count
+}
+
 // RepositoryStatus 는 데이터 계층의 상태이다.
 type RepositoryStatus struct {
 	Ready             bool

@@ -39,6 +39,7 @@ type Kind string
 // 항목 집계의 종류.
 const (
 	KindReferrer Kind = "referrer"
+	KindCampaign Kind = "campaign"
 	KindBrowser  Kind = "browser"
 	KindOS       Kind = "os"
 	KindSize     Kind = "size"

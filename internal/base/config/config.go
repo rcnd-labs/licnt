@@ -3,11 +3,14 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/gtcheols/rcnd-common/apps"
+
+	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 )
 
 // 설정 키.
@@ -30,9 +33,12 @@ const (
 	KeyCollectRateLimit    = "collect.rate_limit_per_minute"
 	KeyCollectMaxPaths     = "collect.max_paths_per_site"
 	KeyServerScriptMaxAge  = "server.script_max_age"
-	KeyTestSiteCode        = "test_site.code"
-	KeyTestSiteName        = "test_site.name"
-	KeyTestSiteDomain      = "test_site.domain"
+	KeyServerBaseURL       = "server.base_url"
+	KeyAdminPasswordHash   = "admin.password_hash"
+	KeyAdminSessionKey     = "admin.session_key"
+	KeyAdminSessionTTL     = "admin.session_ttl"
+	KeyCounterCacheMaxAge  = "counter.cache_max_age"
+	KeyStatsRetentionDays  = "stats.default_retention_days"
 )
 
 // 기본값.
@@ -44,20 +50,20 @@ const (
 	DefaultReplicaShutdownSync = 3 * time.Second
 	// DefaultLeaseTTL 은 작성 권한의 유효 시간이다. 권한은 쓰는 동안만 가지므로 비정상 종료했거나
 	// 복제에 실패한 인스턴스의 권한이 풀리기까지의 시간이며, 복제 한 번의 마감이기도 하다.
-	DefaultLeaseTTL         = 30 * time.Second
-	DefaultFlushInterval    = 60 * time.Second
-	DefaultFlushMaxHits     = 1000
-	DefaultBufferMaxHits    = 10000
-	DefaultFlushTimeout     = 10 * time.Second
-	DefaultMaxBodyBytes     = 4096
-	DefaultSessionTTL       = 8 * time.Hour
-	DefaultSaltRotation     = 8 * time.Hour
-	DefaultRateLimit        = 120
-	DefaultMaxPaths         = 10000
-	DefaultScriptMaxAge     = time.Hour
-	DefaultTestSiteCode     = "test"
-	DefaultTestSiteName     = "test site"
-	DefaultTestSiteTimeZone = "UTC"
+	DefaultLeaseTTL        = 30 * time.Second
+	DefaultFlushInterval   = 60 * time.Second
+	DefaultFlushMaxHits    = 1000
+	DefaultBufferMaxHits   = 10000
+	DefaultFlushTimeout    = 10 * time.Second
+	DefaultMaxBodyBytes    = 4096
+	DefaultSessionTTL      = 8 * time.Hour
+	DefaultSaltRotation    = 8 * time.Hour
+	DefaultRateLimit       = 120
+	DefaultMaxPaths        = 10000
+	DefaultScriptMaxAge    = time.Hour
+	DefaultAdminSessionTTL = 720 * time.Hour
+	DefaultCounterMaxAge   = time.Minute
+	DefaultRetentionDays   = 730
 )
 
 // ConfigVo 는 licnt 의 설정이다.
@@ -91,10 +97,14 @@ type ConfigVo struct {
 	MaxPathsPerSite    int
 	ScriptMaxAge       time.Duration
 
-	// TestSiteCode 가 있고 stage 가 prod 가 아니면 시작할 때 그 코드의 시험 사이트를 만든다.
-	TestSiteCode   string
-	TestSiteName   string
-	TestSiteDomain string
+	// BaseURL 은 서비스 주소(https://host)이다. 설치 코드와 출처 확인에 쓴다. 비우면 요청의 주소를 쓴다.
+	BaseURL string
+	// AdminPasswordHash 와 AdminSessionKey 는 비밀값이다. prod 에서는 필수이고, 그 밖에서 비우면 로그인할 수 없다.
+	AdminPasswordHash    model.Private
+	AdminSessionKey      model.Private
+	AdminSessionTTL      time.Duration
+	CounterCacheMaxAge   time.Duration
+	DefaultRetentionDays int // 사이트를 만들 때의 집계 보관 일수
 }
 
 // Load 는 로딩된 설정에서 ConfigVo 를 만들고 검증한다.
@@ -112,9 +122,10 @@ func Load(base *apps.BaseAppConf) (*ConfigVo, error) {
 		RateLimitPerMinute: apps.GetConfInt(KeyCollectRateLimit, DefaultRateLimit),
 		MaxPathsPerSite:    apps.GetConfInt(KeyCollectMaxPaths, DefaultMaxPaths),
 
-		TestSiteCode:   apps.GetConfStr(KeyTestSiteCode, ""),
-		TestSiteName:   apps.GetConfStr(KeyTestSiteName, DefaultTestSiteName),
-		TestSiteDomain: apps.GetConfStr(KeyTestSiteDomain, ""),
+		BaseURL:              apps.GetConfStr(KeyServerBaseURL, ""),
+		AdminPasswordHash:    model.Private(apps.GetConfStr(KeyAdminPasswordHash, "")),
+		AdminSessionKey:      model.Private(apps.GetConfStr(KeyAdminSessionKey, "")),
+		DefaultRetentionDays: apps.GetConfInt(KeyStatsRetentionDays, DefaultRetentionDays),
 	}
 	for _, d := range []struct {
 		dst      *time.Duration
@@ -131,6 +142,8 @@ func Load(base *apps.BaseAppConf) (*ConfigVo, error) {
 		{&conf.SessionTTL, KeyCollectSessionTTL, DefaultSessionTTL},
 		{&conf.SaltRotation, KeyCollectSaltRotation, DefaultSaltRotation},
 		{&conf.ScriptMaxAge, KeyServerScriptMaxAge, DefaultScriptMaxAge},
+		{&conf.AdminSessionTTL, KeyAdminSessionTTL, DefaultAdminSessionTTL},
+		{&conf.CounterCacheMaxAge, KeyCounterCacheMaxAge, DefaultCounterMaxAge},
 	} {
 		v, err := duration(d.key, d.fallback)
 		if err != nil {
@@ -177,6 +190,8 @@ func (c *ConfigVo) validate() error {
 		{KeyCollectSessionTTL, c.SessionTTL},
 		{KeyCollectSaltRotation, c.SaltRotation},
 		{KeyServerScriptMaxAge, c.ScriptMaxAge},
+		{KeyAdminSessionTTL, c.AdminSessionTTL},
+		{KeyCounterCacheMaxAge, c.CounterCacheMaxAge},
 	} {
 		if p.d <= 0 {
 			return fmt.Errorf("config: %s must be positive, got %s", p.key, p.d)
@@ -202,6 +217,7 @@ func (c *ConfigVo) validate() error {
 		{KeyHitBufferMaxHits, int64(c.HitBufferMaxHits)},
 		{KeyCollectMaxBodyBytes, c.CollectMaxBodyBytes},
 		{KeyCollectMaxPaths, int64(c.MaxPathsPerSite)},
+		{KeyStatsRetentionDays, int64(c.DefaultRetentionDays)},
 	} {
 		if p.n < 1 {
 			return fmt.Errorf("config: %s must be at least 1, got %d", p.key, p.n)
@@ -217,6 +233,15 @@ func (c *ConfigVo) validate() error {
 	}
 	if c.RateLimitPerMinute < 0 || (c.IsProd() && c.RateLimitPerMinute == 0) {
 		return fmt.Errorf("config: %s must be positive when stage is prod and never negative, got %d", KeyCollectRateLimit, c.RateLimitPerMinute)
+	}
+	if c.BaseURL != "" {
+		u, err := url.Parse(c.BaseURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+			return fmt.Errorf("config: %s must look like https://host", KeyServerBaseURL)
+		}
+	}
+	if c.IsProd() && (c.AdminPasswordHash == "" || c.AdminSessionKey == "") {
+		return fmt.Errorf("config: %s and %s are required when stage is prod", KeyAdminPasswordHash, KeyAdminSessionKey)
 	}
 	if c.IsProd() && c.ReplicaURL == "" {
 		return fmt.Errorf("config: %s is required when stage is prod (데이터가 유실됨)", KeyReplicaURL)

@@ -84,10 +84,11 @@ type Recorder struct {
 	repo Repo
 	opts Options
 
-	siteMu sync.RWMutex
-	sites  map[string]model.Site // 사이트 코드로 찾는 캐시
+	siteMu  sync.RWMutex
+	sites   map[string]model.Site // 사이트 코드로 찾는 캐시
+	siteGen uint64                // 캐시를 비운 횟수
 
-	flushMu sync.Mutex // 플러시를 하나씩 실행한다
+	flushMu sync.RWMutex // 플러시는 하나씩(Lock), View 는 플러시가 없는 동안 함께(RLock) 실행한다
 
 	mu          sync.Mutex  // 아래 값을 보호한다
 	buf         []model.Hit // IP 주소와 User-Agent 를 담으므로 메모리에만 두고 반영하면 버린다
@@ -110,6 +111,7 @@ func New(repo Repo, opts Options) *Recorder {
 func (h *Recorder) site(ctx context.Context, code string) (model.Site, error) {
 	h.siteMu.RLock()
 	s, ok := h.sites[code]
+	gen := h.siteGen
 	h.siteMu.RUnlock()
 	if ok {
 		return s, nil
@@ -122,7 +124,9 @@ func (h *Recorder) site(ctx context.Context, code string) (model.Site, error) {
 		return model.Site{}, err
 	}
 	h.siteMu.Lock()
-	h.sites[code] = s
+	if gen == h.siteGen { // 읽는 사이에 캐시를 비웠으면 예전 값일 수 있어 담지 않는다
+		h.sites[code] = s
+	}
 	h.siteMu.Unlock()
 	return s, nil
 }
@@ -175,6 +179,14 @@ func (h *Recorder) Record(ctx context.Context, in model.HitReq) error {
 		}
 	}
 	return nil
+}
+
+// ForgetSites 는 사이트 캐시를 비운다. 사이트를 바꾸거나 지운 뒤에 부른다.
+func (h *Recorder) ForgetSites() {
+	h.siteMu.Lock()
+	defer h.siteMu.Unlock()
+	h.siteGen++
+	clear(h.sites)
 }
 
 // Status 는 버퍼의 상태이다.

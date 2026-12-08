@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- count.js 수동 확인용 페이지 (History API 자동 감지). licnt 를 8080 에서 TEST_SITE_CODE=demo 로 띄우고 이 폴더를 8081 에서 연다. -->
+<!-- count.js 수동 확인용 페이지 (History API 자동 감지). licnt 를 8080 에서 띄워 사이트를 만든 뒤 두 파일의 SITE_CODE 를 그 사이트 코드로 바꾸고 이 폴더를 8081 에서 연다. -->
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <title>licnt 확인 (history)</title>
-  <script async src="http://localhost:8080/count.js" data-site-code="demo" data-spa="history"></script>
+  <script async src="http://localhost:8080/count.js" data-site-code="SITE_CODE" data-spa="history"></script>
 </head>
 <body>
   <p>현재 경로: <code id="path"></code></p>

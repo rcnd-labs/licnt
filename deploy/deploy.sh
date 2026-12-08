@@ -9,12 +9,15 @@
 #   SERVICE          Cloud Run 서비스 이름
 #   SERVICE_ACCOUNT  서비스 계정 이메일 (복제 버킷에만 권한이 있는 전용 계정)
 #   REPLICA_URL      복제본 위치 (gs://버킷/경로)
+#   ADMIN_PASSWORD_HASH_SECRET, ADMIN_SESSION_KEY_SECRET
+#                    비밀값을 담은 Secret Manager 의 비밀 이름 (값이 아니다). 서비스 계정에 읽기 권한이 있어야 한다
 # 선택 환경변수
 #   MEMORY (기본 1Gi), CPU (기본 1), MAX_INSTANCES (기본 1), EXTRA_ENV (쉼표로 구분한 KEY=VALUE)
 #   DRY_RUN=1        명령을 출력만 한다
 set -euo pipefail
 
 : "${GCP_PROJECT:?}" "${GCP_REGION:?}" "${AR_REPO:?}" "${SERVICE:?}" "${SERVICE_ACCOUNT:?}" "${REPLICA_URL:?}"
+: "${ADMIN_PASSWORD_HASH_SECRET:?}" "${ADMIN_SESSION_KEY_SECRET:?}"
 MEMORY="${MEMORY:-1Gi}"; CPU="${CPU:-1}"; MAX_INSTANCES="${MAX_INSTANCES:-1}"
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,7 +28,7 @@ run() { echo "+ $*"; [ "${DRY_RUN:-}" = "1" ] || "$@"; }
 
 run docker buildx build --platform linux/amd64 -t "$image" --push "$root/bin/dist"
 
-env_vars="REPLICA_URL=${REPLICA_URL}"
+env_vars="APP_STAGE=prod,REPLICA_URL=${REPLICA_URL}"
 [ -n "${EXTRA_ENV:-}" ] && env_vars="${env_vars},${EXTRA_ENV}"
 
 # 최대 인스턴스 1: 작성 권한이 하나뿐이라 둘 이상이면 두 번째는 반영하지 못한다.
@@ -36,5 +39,6 @@ run gcloud run deploy "$SERVICE" \
   --memory "$MEMORY" --cpu "$CPU" \
   --min-instances 0 --max-instances "$MAX_INSTANCES" \
   --set-env-vars "$env_vars" \
+  --set-secrets "ADMIN_PASSWORD_HASH=${ADMIN_PASSWORD_HASH_SECRET}:latest,ADMIN_SESSION_KEY=${ADMIN_SESSION_KEY_SECRET}:latest" \
   --allow-unauthenticated
 echo "배포 요청 완료: $SERVICE ($tag)"

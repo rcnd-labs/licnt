@@ -12,14 +12,21 @@ import (
 
 const saltBytes = 32
 
-// visits 는 한 번의 플러시에서 방문을 판정한다. 쓰기 트랜잭션 안에서만 쓴다.
+// judge 는 방문 판정과 합산이 쓰는 접근이다. 플러시는 쓰기 트랜잭션(store.Tx)을,
+// 미반영분 조회는 DB 에 쓰지 않는 overlay 를 넘긴다. 두 경로가 같은 규칙을 쓴다.
+type judge interface {
+	store.Reader
+	store.SessionWriter
+}
+
+// visits 는 한 번의 합산에서 방문을 판정한다.
 type visits struct {
-	tx            store.Tx
+	tx            judge
 	salts         []model.Salt // 새 것부터. 현재와 직전
 	ttl, rotation time.Duration
 }
 
-func newVisits(ctx context.Context, tx store.Tx, ttl, rotation time.Duration) (*visits, error) {
+func newVisits(ctx context.Context, tx judge, ttl, rotation time.Duration) (*visits, error) {
 	salts, err := tx.SelectSalts(ctx)
 	if err != nil {
 		return nil, err

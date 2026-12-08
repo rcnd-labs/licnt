@@ -19,6 +19,7 @@ go.work.sum
 
 # env / token (시크릿)
 .env
+.cookie
 .token
 
 # apps 기본 로그 경로

@@ -128,3 +128,22 @@ func (q *queries) UpsertSite(ctx context.Context, s model.Site) error {
 		})
 	return err
 }
+
+// 사이트에 딸린 데이터를 지우는 문장이다. 사이트 행은 마지막에 지운다.
+var deleteSite = []string{
+	`DELETE FROM page_stat WHERE site_id = :site`,
+	`DELETE FROM dim_stat WHERE site_id = :site`,
+	`DELETE FROM total_counter WHERE site_id = :site`,
+	`DELETE FROM visitor WHERE site_id = :site`,
+	`DELETE FROM site WHERE site_id = :site`,
+}
+
+// DeleteSite 는 사이트와 그 데이터를 지운다. 트랜잭션 안에서 부른다.
+func (q *queries) DeleteSite(ctx context.Context, siteID string) error {
+	for _, stmt := range deleteSite {
+		if _, err := dbs.Exec(ctx, q.db, stmt, dbs.P{"site": siteID}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
