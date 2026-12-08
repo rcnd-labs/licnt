@@ -17,6 +17,7 @@ import (
 const (
 	KeyServerPort          = "server.port"
 	KeyStorePath           = "store.path"
+	KeyStoreMaxSizeMB      = "store.max_size_mb"
 	KeyReplicaURL          = "replica.url"
 	KeyReplicaShutdownSync = "replica.shutdown_sync_timeout"
 	KeyReplicaRetention    = "replica.retention"
@@ -64,6 +65,7 @@ const (
 	DefaultAdminSessionTTL = 720 * time.Hour
 	DefaultCounterMaxAge   = time.Minute
 	DefaultRetentionDays   = 730
+	DefaultStoreMaxSizeMB  = 150
 )
 
 // ConfigVo 는 licnt 의 설정이다.
@@ -75,6 +77,8 @@ type ConfigVo struct {
 	// StorePath 는 로컬 DB 파일 경로이다. 복제본이 원본이고 이 파일은 복원한 사본이다.
 	// Cloud Run 에서는 파일시스템이 메모리이므로 DB 크기가 메모리 한도를 쓴다.
 	StorePath string
+	// StoreMaxSizeMB 를 넘으면 시스템 상태 화면에서 경고한다. (복원 시간을 지키기 위한 값)
+	StoreMaxSizeMB int
 	// ReplicaURL 은 복제본 위치(gs://bucket/path 또는 파일 경로)이다. 비우면 복제하지 않는다. (로컬 개발)
 	ReplicaURL          string
 	ReplicaShutdownSync time.Duration
@@ -114,6 +118,8 @@ func Load(base *apps.BaseAppConf) (*ConfigVo, error) {
 		Port:        apps.GetConfInt(KeyServerPort, DefaultPort),
 		StorePath:   apps.GetConfStr(KeyStorePath, filepath.Join(os.TempDir(), "licnt", "licnt.db")),
 		ReplicaURL:  apps.GetConfStr(KeyReplicaURL, ""),
+
+		StoreMaxSizeMB: apps.GetConfInt(KeyStoreMaxSizeMB, DefaultStoreMaxSizeMB),
 
 		HitFlushMaxHits:     apps.GetConfInt(KeyHitFlushMaxHits, DefaultFlushMaxHits),
 		HitBufferMaxHits:    apps.GetConfInt(KeyHitBufferMaxHits, DefaultBufferMaxHits),
@@ -178,6 +184,9 @@ func (c *ConfigVo) validate() error {
 	}
 	if c.StorePath == "" {
 		return fmt.Errorf("config: %s is required", KeyStorePath)
+	}
+	if c.StoreMaxSizeMB < 1 {
+		return fmt.Errorf("config: %s must be positive, got %d", KeyStoreMaxSizeMB, c.StoreMaxSizeMB)
 	}
 	for _, p := range []struct {
 		key string

@@ -57,3 +57,18 @@ export function ticks(max: number, count = 5): number[] {
   while (out[out.length - 1] < max || out.length < 2) out.push(out[out.length - 1] + step)
   return out
 }
+
+/** 바이트를 MB 로 보인다. 10MB 보다 작으면 소수 한 자리이다. */
+export function megabytes(bytes: number): string {
+  const mb = bytes / (1 << 20)
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb).toLocaleString('ko-KR')} MB`
+}
+
+/** 지난 시간을 보인다. */
+export function ago(from: Date, now: Date): string {
+  const s = Math.max(0, Math.floor((now.getTime() - from.getTime()) / 1000))
+  if (s < 60) return `${s}초 전`
+  if (s < 3600) return `${Math.floor(s / 60)}분 전`
+  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`
+  return `${Math.floor(s / 86400)}일 전`
+}

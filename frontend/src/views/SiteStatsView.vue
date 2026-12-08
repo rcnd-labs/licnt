@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { mdiChartBar, mdiCog, mdiDownload, mdiMenuDown, mdiRefresh } from '@mdi/js'
+import { useDisplay } from 'vuetify'
+import { mdiChartBar, mdiCog, mdiDotsHorizontal, mdiDownload, mdiMenuDown, mdiRefresh } from '@mdi/js'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Range } from '../api'
@@ -17,6 +18,7 @@ import { fromQuery, todayIn, toQuery, type Selection } from '../lib/period'
 import { SERIES } from '../plugins/vuetify'
 import NotFoundView from './NotFoundView.vue'
 
+const { xs } = useDisplay()
 const props = defineProps<{ siteId: string }>()
 const route = useRoute()
 const router = useRouter()
@@ -88,11 +90,23 @@ const empty = computed(() => summary.data.value?.total.views === 0)
           />
         </v-list>
       </v-menu>
-      <span class="text-medium-emphasis">{{ info.data.value.domain }}</span>
+      <span v-if="!xs" class="text-medium-emphasis">{{ info.data.value.domain }}</span>
       <v-spacer />
-      <v-btn variant="outlined" :prepend-icon="mdiRefresh" @click="refresh">새로 고침</v-btn>
-      <v-btn variant="outlined" :prepend-icon="mdiDownload" :loading="exporting" :disabled="!range" @click="exportCsv">CSV</v-btn>
-      <v-btn variant="outlined" :prepend-icon="mdiCog" :to="`/sites/${siteId}/settings`">설정</v-btn>
+      <v-menu v-if="xs">
+        <template #activator="{ props: activator }">
+          <v-btn v-bind="activator" :icon="mdiDotsHorizontal" variant="text" aria-label="더 보기" />
+        </template>
+        <v-list min-width="180">
+          <v-list-item :prepend-icon="mdiRefresh" title="새로 고침" @click="refresh" />
+          <v-list-item :prepend-icon="mdiDownload" title="CSV" :disabled="!range || exporting" @click="exportCsv" />
+          <v-list-item :prepend-icon="mdiCog" title="설정" :to="`/sites/${siteId}/settings`" />
+        </v-list>
+      </v-menu>
+      <template v-else>
+        <v-btn variant="outlined" :prepend-icon="mdiRefresh" @click="refresh">새로 고침</v-btn>
+        <v-btn variant="outlined" :prepend-icon="mdiDownload" :loading="exporting" :disabled="!range" @click="exportCsv">CSV</v-btn>
+        <v-btn variant="outlined" :prepend-icon="mdiCog" :to="`/sites/${siteId}/settings`">설정</v-btn>
+      </template>
     </div>
 
     <v-snackbar :model-value="!!exportFailed" @update:model-value="exportFailed = ''">{{ exportFailed }}</v-snackbar>
@@ -103,7 +117,7 @@ const empty = computed(() => summary.data.value?.total.views === 0)
         <v-card-item title="아직 수집한 기록이 없습니다" subtitle="블로그의 모든 페이지에 아래 코드를 넣으세요." />
         <v-card-text>
           <InstallCode :snippet="snippet.data.value" />
-          <p class="mt-4">블로그 페이지를 한 번 연 뒤 이 화면에서 "새로 고침"을 누릅니다.</p>
+          <p class="mt-4">블로그 페이지를 한 번 연 뒤 이 화면에서 "새로 고침"을 누릅니다. 자신의 브라우저를 제외했다면 다른 브라우저로 여세요.</p>
         </v-card-text>
       </v-card>
     </template>
