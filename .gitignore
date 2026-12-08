@@ -37,3 +37,6 @@ frontend/dist/*
 
 # 로컬 시험용 복제본 (README)
 .replica/
+
+# 배포 환경값
+deploy/env.sh

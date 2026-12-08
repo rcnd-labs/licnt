@@ -1,11 +1,14 @@
 // Command licnt-tool 은 licnt 의 운영 도구이다.
 //
-//	licnt-tool hash-password    관리자 비밀번호의 해시를 만든다 (ADMIN_PASSWORD_HASH)
+//	licnt-tool hash-password                                       관리자 비밀번호의 해시를 만든다 (ADMIN_PASSWORD_HASH)
+//	licnt-tool restore --replica <url> --out <파일> [--at <시각>]  복제본의 한 시점을 파일로 복원한다
+//	licnt-tool publish --db <파일> --replica <url>                 DB 파일을 비어 있는 새 복제본 위치에 올린다
 package main
 
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -16,14 +19,29 @@ import (
 	"github.com/gtcheols/rcnd-licnt/internal/service/auth"
 )
 
-const usage = "usage: licnt-tool hash-password   (비밀번호는 터미널에서 묻거나 표준 입력의 첫 줄로 받는다)"
+const usage = `usage:
+  licnt-tool hash-password    (비밀번호는 터미널에서 묻거나 표준 입력의 첫 줄로 받는다)
+  licnt-tool restore --replica <url> --out <파일> [--at <RFC3339 시각>]
+  licnt-tool publish --db <파일> --replica <url>`
 
 func main() {
-	if len(os.Args) != 2 || os.Args[1] != "hash-password" {
+	var cmd string
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
+	}
+	var err error
+	switch {
+	case cmd == "hash-password" && len(os.Args) == 2:
+		err = hashPassword(os.Stdin, os.Stdout, os.Stderr)
+	case cmd == "restore":
+		err = restore(context.Background(), os.Args[2:], os.Stderr)
+	case cmd == "publish":
+		err = publish(context.Background(), os.Args[2:], os.Stderr)
+	default:
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
 	}
-	if err := hashPassword(os.Stdin, os.Stdout, os.Stderr); err != nil {
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "licnt-tool:", err)
 		os.Exit(1)
 	}

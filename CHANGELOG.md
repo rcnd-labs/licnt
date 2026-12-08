@@ -13,3 +13,4 @@
 - 시스템 상태 화면과 `GET /v1/admin/storage`, DB 크기 경고 기준 `STORE_MAX_SIZE_MB`(기본 150)
 - 설정 화면의 보관 기간(줄이면 확인)과 사이트 삭제(이름 입력)
 - 휴대 기기의 머리줄 메뉴와 통계 화면의 `⋯` 메뉴
+- M10 배포·복구 : `licnt-tool restore`(지정 시점 복원), `licnt-tool publish`(새 복제본 위치에 올리기), `deploy/rollback.sh`, 설치·운영 문서 `deploy/README.md`. `deploy.sh` 는 배포 뒤 트래픽을 최신 리비전으로 되돌림
