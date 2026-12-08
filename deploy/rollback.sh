@@ -9,7 +9,7 @@ set -euo pipefail
 
 if [ $# -eq 0 ]; then
   gcloud run revisions list --service "$SERVICE" --project "$GCP_PROJECT" --region "$GCP_REGION" \
-    --format='table(metadata.name, metadata.creationTimestamp, spec.containers[0].image.basename(), status.conditions[0].status)'
+    --format='table(metadata.name, metadata.creationTimestamp, status.conditions[0].status)'
   exit 0
 fi
 

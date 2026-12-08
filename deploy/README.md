@@ -58,7 +58,7 @@ make deploy
 
 ```sh
 source deploy/env.sh
-deploy/rollback.sh              # 리비전 목록 (이미지 태그가 "licnt 커밋-common 커밋"이다)
+deploy/rollback.sh              # 리비전 목록 (만든 시각으로 고른다)
 deploy/rollback.sh <리비전>
 ```
 
