@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 )
@@ -23,6 +24,10 @@ type SiteWriter interface {
 type StatsReader interface {
 	SelectSeries(ctx context.Context, q model.Query) ([]model.HourRow, error)
 	GetTotal(ctx context.Context, siteID, path string) (model.Count, error)
+	// ExistsPath 는 사이트에 그 경로(이벤트이면 이름)의 집계가 있는지 알려 준다.
+	ExistsPath(ctx context.Context, siteID, path string, event bool) (bool, error)
+	// CountPaths 는 사이트의 서로 다른 경로(이벤트이면 이름) 수이다. 사이트 전체 행은 빼고 센다.
+	CountPaths(ctx context.Context, siteID string, event bool) (int, error)
 }
 
 // StatsWriter 는 집계를 쓴다.
@@ -30,10 +35,28 @@ type StatsWriter interface {
 	ApplyDelta(ctx context.Context, d model.Delta) error
 }
 
+// SessionReader 는 방문 판정 값을 읽는다.
+type SessionReader interface {
+	// SelectSalts 는 보관 중인 솔트를 새 것부터 읽는다. (현재와 직전)
+	SelectSalts(ctx context.Context) ([]model.Salt, error)
+	// ExistsVisit 은 hashes 중 하나의 방문이 at 에 아직 유효한지 알려 준다.
+	ExistsVisit(ctx context.Context, siteID, path string, event bool, hashes [][]byte, at time.Time) (bool, error)
+}
+
+// SessionWriter 는 방문 판정 값을 쓴다.
+type SessionWriter interface {
+	// InsertSalt 는 새 솔트를 넣고 직전 값보다 오래된 것을 지운다.
+	InsertSalt(ctx context.Context, s model.Salt) error
+	UpsertVisit(ctx context.Context, v model.Visit) error
+	// DeleteExpiredVisits 는 now 에 만료된 방문자 해시를 limit 개까지 지운다.
+	DeleteExpiredVisits(ctx context.Context, now time.Time, limit int) error
+}
+
 // Reader 는 쓰기 메서드가 없는 읽기 전용 접근이다.
 type Reader interface {
 	SiteReader
 	StatsReader
+	SessionReader
 }
 
 // Tx 는 트랜잭션 안의 읽기와 쓰기이다.
@@ -41,6 +64,7 @@ type Tx interface {
 	Reader
 	SiteWriter
 	StatsWriter
+	SessionWriter
 }
 
 // Store 는 repository 와 runner 만 다룬다.

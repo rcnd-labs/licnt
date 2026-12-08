@@ -26,10 +26,11 @@ type TotalKey struct {
 type Delta struct {
 	Pages  map[PageKey]Count
 	Totals map[TotalKey]Count
+	Dims   map[DimKey]Count
 }
 
 // IsEmpty 는 더할 것이 없으면 참이다.
-func (d Delta) IsEmpty() bool { return len(d.Pages) == 0 && len(d.Totals) == 0 }
+func (d Delta) IsEmpty() bool { return len(d.Pages) == 0 && len(d.Totals) == 0 && len(d.Dims) == 0 }
 
 // Query 는 시간 단위 집계의 조회 조건이다. 시각은 [From, To) 이다.
 type Query struct {

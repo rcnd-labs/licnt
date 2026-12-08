@@ -17,9 +17,18 @@ type Site struct {
 	CreatedAt        time.Time
 }
 
-// HitReq 은 수집 요청에서 뽑은 히트이다. 경로는 아직 정규화하지 않은 값이다.
+// HitReq 은 수집 요청에서 뽑은 히트이다. 경로와 유입 경로는 아직 정규화하지 않은 값이다.
 type HitReq struct {
-	SiteCode string
-	Path     string // 이벤트이면 이벤트 이름
-	Event    bool
+	SiteCode    string
+	Path        string // 이벤트이면 이벤트 이름
+	Event       bool
+	Referrer    string
+	ScreenWidth int
+
+	// 요청 헤더에서 얻는 값
+	IP             Private
+	UserAgent      Private
+	AcceptLanguage string
+	Origin         string // Origin 헤더, 없으면 Referer
+	Prefetch       bool   // 미리 읽기·미리 렌더링 요청
 }
