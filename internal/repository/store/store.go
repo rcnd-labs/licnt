@@ -18,8 +18,21 @@ type SiteReader interface {
 // SiteWriter 는 사이트를 쓴다.
 type SiteWriter interface {
 	UpsertSite(ctx context.Context, s model.Site) error
-	// DeleteSite 는 사이트와 그 사이트의 집계, 누적 카운터, 방문자 해시를 지운다.
+	// DeleteSite 는 사이트와 그 사이트의 집계, 누적 카운터, 방문자 해시, API 토큰을 지운다.
 	DeleteSite(ctx context.Context, siteID string) error
+}
+
+// TokenReader 는 API 토큰을 읽는다.
+type TokenReader interface {
+	SelectTokens(ctx context.Context) ([]model.Token, error)
+	GetTokenByHash(ctx context.Context, hash []byte) (token model.Token, found bool, err error)
+}
+
+// TokenWriter 는 API 토큰을 쓴다.
+type TokenWriter interface {
+	InsertToken(ctx context.Context, t model.Token) error
+	// RevokeToken 은 사용 중인 토큰을 폐기한다. 없는 토큰이면 아무것도 바꾸지 않는다.
+	RevokeToken(ctx context.Context, tokenID string, at time.Time) error
 }
 
 // StatsReader 는 집계를 읽는다.
@@ -28,6 +41,8 @@ type StatsReader interface {
 	GetTotal(ctx context.Context, siteID, path string) (model.Count, error)
 	// SelectPaths 는 [From, To) 의 경로별 합계이다. 사이트 전체 행은 뺀다. q.Path 는 쓰지 않는다.
 	SelectPaths(ctx context.Context, q model.Query) ([]model.PathRow, error)
+	// SelectPageRows 는 [From, To) 의 경로·이벤트별 시간 집계이다. q.Path 가 있으면 그 경로의 페이지뷰만이다.
+	SelectPageRows(ctx context.Context, q model.Query) ([]model.PageRow, error)
 	// SelectDimension 은 기간의 항목 값별 합계이다.
 	SelectDimension(ctx context.Context, q model.DimQuery) ([]model.ValueRow, error)
 	// ExistsPath 는 사이트에 그 경로(이벤트이면 이름)의 집계가 있는지 알려 준다.
@@ -63,6 +78,7 @@ type Reader interface {
 	SiteReader
 	StatsReader
 	SessionReader
+	TokenReader
 }
 
 // Tx 는 트랜잭션 안의 읽기와 쓰기이다.
@@ -71,6 +87,7 @@ type Tx interface {
 	SiteWriter
 	StatsWriter
 	SessionWriter
+	TokenWriter
 }
 
 // Store 는 repository 와 runner 만 다룬다.

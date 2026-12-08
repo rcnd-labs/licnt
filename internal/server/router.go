@@ -30,6 +30,8 @@ type Deps struct {
 	// 관리·통계·카운터. nil 이면 해당 경로를 등록하지 않는다. (Auth 가 nil 이면 /v1 은 로그인할 수 없다)
 	Auth          handlers.Authenticator
 	Sites         handlers.SiteAdmin
+	Tokens        handlers.TokenAdmin // nil 이면 토큰 관리 경로를 등록하지 않는다
+	TokenAuth     TokenAuthenticator  // nil 이면 통계는 관리자 세션으로만 조회한다
 	Stats         StatsService
 	BaseURL       string        // 설치 코드의 주소와 출처 확인
 	SecureCookie  bool          // 세션 쿠키를 HTTPS 로만 보낸다
@@ -95,10 +97,19 @@ func New(d Deps) http.Handler {
 	e.PATCH("/v1/admin/sites/:siteId", adm.UpdateSite, noStore, session, csrf)
 	e.DELETE("/v1/admin/sites/:siteId", adm.DeleteSite, noStore, session, csrf)
 
+	if d.Tokens != nil {
+		tok := handlers.NewTokenAdmin(d.Tokens)
+		e.GET("/v1/admin/tokens", tok.ListTokens, noStore, session)
+		e.POST("/v1/admin/tokens", tok.CreateToken, noStore, session, csrf)
+		e.DELETE("/v1/admin/tokens/:tokenId", tok.RevokeToken, noStore, session, csrf)
+	}
+
 	st := handlers.NewStats(d.Stats)
-	e.GET("/v1/sites/:siteId", st.GetSiteInfo, noStore, session)
-	e.GET("/v1/sites/:siteId/summary", st.GetSummary, noStore, session)
-	e.GET("/v1/sites/:siteId/paths", st.ListPaths, noStore, session)
-	e.GET("/v1/sites/:siteId/dimensions/:kind", st.ListDimension, noStore, session)
+	read := sessionOrToken(d.Auth, d.TokenAuth)
+	e.GET("/v1/sites/:siteId", st.GetSiteInfo, noStore, read)
+	e.GET("/v1/sites/:siteId/summary", st.GetSummary, noStore, read)
+	e.GET("/v1/sites/:siteId/paths", st.ListPaths, noStore, read)
+	e.GET("/v1/sites/:siteId/dimensions/:kind", st.ListDimension, noStore, read)
+	e.GET("/v1/sites/:siteId/export", st.ExportStats, noStore, read)
 	return e
 }

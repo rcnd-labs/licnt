@@ -4,6 +4,7 @@ import NotFoundView from './views/NotFoundView.vue'
 import SiteListView from './views/SiteListView.vue'
 import SiteSettingsView from './views/SiteSettingsView.vue'
 import SiteStatsView from './views/SiteStatsView.vue'
+import TokensView from './views/TokensView.vue'
 
 // 화면 경로를 더하면 서버(server/handlers/web_handler.go 의 ScreenPaths)에도 더한다.
 export const router = createRouter({
@@ -14,6 +15,7 @@ export const router = createRouter({
     { path: '/sites/new', component: SiteSettingsView },
     { path: '/sites/:siteId', component: SiteStatsView, props: true },
     { path: '/sites/:siteId/settings', component: SiteSettingsView, props: true },
+    { path: '/tokens', component: TokensView },
     { path: '/:rest(.*)*', component: NotFoundView },
   ],
 })

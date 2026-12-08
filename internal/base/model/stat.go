@@ -84,3 +84,19 @@ type BufferStatus struct {
 	LastFlushAt time.Time
 	FlushOK     bool
 }
+
+// PageRow 는 경로(이벤트이면 이름) 하나의 한 시간 집계이다.
+type PageRow struct {
+	Path    string
+	IsEvent bool
+	Hour    time.Time
+	Count
+}
+
+// ExportRow 는 내보내는 한 줄이다. Date 는 사이트 시간대의 YYYY-MM-DD 이다.
+type ExportRow struct {
+	Date    string
+	Path    string
+	IsEvent bool
+	Count
+}

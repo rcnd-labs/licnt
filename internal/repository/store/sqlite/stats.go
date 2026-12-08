@@ -160,3 +160,30 @@ func (q *queries) SelectDimension(ctx context.Context, qry model.DimQuery) ([]mo
 	}
 	return out, nil
 }
+
+type exportRow struct {
+	Path    string `db:"path"`
+	IsEvent int    `db:"is_event"`
+	Hour    int64  `db:"hour"`
+	Views   int64  `db:"views"`
+	Visits  int64  `db:"visits"`
+}
+
+// SelectPageRows 는 [From, To) 의 경로·이벤트별 시간 집계를 읽는다. 사이트 전체 행은 뺀다.
+// q.Path 가 있으면 그 경로의 페이지뷰만 읽는다.
+func (q *queries) SelectPageRows(ctx context.Context, qry model.Query) ([]model.PageRow, error) {
+	rows, err := dbs.Select[exportRow](ctx, q.db, `
+		SELECT path, is_event, hour, views, visits FROM page_stat
+		WHERE site_id = :site AND path <> '' AND hour >= :from AND hour < :to
+		  AND (:path = '' OR (path = :path AND is_event = 0))`,
+		dbs.P{"site": qry.SiteID, "path": qry.Path, "from": qry.From.Unix(), "to": qry.To.Unix()})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.PageRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, model.PageRow{Path: r.Path, IsEvent: r.IsEvent != 0, Hour: time.Unix(r.Hour, 0).UTC(),
+			Views: r.Views, Visits: r.Visits})
+	}
+	return out, nil
+}

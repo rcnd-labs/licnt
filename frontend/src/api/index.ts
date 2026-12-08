@@ -1,4 +1,4 @@
-import { request } from './client'
+import { download, request } from './client'
 
 export interface Count { views: number; visits: number }
 export interface SiteSummary {
@@ -21,6 +21,10 @@ export interface Summary {
 }
 export interface PathRank { items: ({ path: string } & Count)[]; has_more: boolean }
 export interface ValueRank { total: Count; items: ({ value: string } & Count)[]; has_more: boolean }
+export interface Token {
+  token_id: string; name: string; site_id: string
+  created_at: string; revoked_at: string | null
+}
 export interface Range { from: string; to: string; path?: string }
 
 const id = encodeURIComponent
@@ -43,6 +47,11 @@ export const api = {
     request<PathRank>('GET', `/v1/sites/${id(siteId)}/paths${query({ from: r.from, to: r.to, offset })}`),
   events: (siteId: string, r: Range, limit: number) =>
     request<PathRank>('GET', `/v1/sites/${id(siteId)}/paths${query({ from: r.from, to: r.to, event: true, limit })}`),
+  exportCsv: (siteId: string, r: Range) => download(`/v1/sites/${id(siteId)}/export${query(r)}`),
+  tokens: () => request<{ items: Token[] }>('GET', '/v1/admin/tokens'),
+  createToken: (name: string, siteId: string) =>
+    request<Token & { token: string }>('POST', '/v1/admin/tokens', { name, site_id: siteId }),
+  revokeToken: (tokenId: string) => request<void>('DELETE', `/v1/admin/tokens/${id(tokenId)}`),
   dimension: (siteId: string, kind: string, r: Range) =>
     request<ValueRank>('GET', `/v1/sites/${id(siteId)}/dimensions/${id(kind)}${query(r)}`),
 }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { mdiChartBar, mdiCog, mdiMenuDown, mdiRefresh } from '@mdi/js'
-import { computed, shallowRef, watch } from 'vue'
+import { mdiChartBar, mdiCog, mdiDownload, mdiMenuDown, mdiRefresh } from '@mdi/js'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Range } from '../api'
-import { ApiError } from '../api/client'
+import { ApiError, errorText } from '../api/client'
 import EventTable from '../components/EventTable.vue'
 import InstallCode from '../components/InstallCode.vue'
 import PathTable from '../components/PathTable.vue'
@@ -48,6 +48,19 @@ async function refresh() {
 void refresh()
 void others.load()
 
+const exporting = ref(false)
+const exportFailed = ref('')
+async function exportCsv() {
+  exporting.value = true
+  try {
+    await api.exportCsv(props.siteId, range.value!)
+  } catch (e) {
+    exportFailed.value = errorText(e)
+  } finally {
+    exporting.value = false
+  }
+}
+
 const change = (next: Selection) => router.push({ query: toQuery(next) })
 const pickPath = (path: string) => change({ ...selection.value!, path })
 const notFound = computed(() => info.error.value instanceof ApiError && info.error.value.code === 'SITE_NOT_FOUND')
@@ -78,8 +91,11 @@ const empty = computed(() => summary.data.value?.total.views === 0)
       <span class="text-medium-emphasis">{{ info.data.value.domain }}</span>
       <v-spacer />
       <v-btn variant="outlined" :prepend-icon="mdiRefresh" @click="refresh">새로 고침</v-btn>
+      <v-btn variant="outlined" :prepend-icon="mdiDownload" :loading="exporting" :disabled="!range" @click="exportCsv">CSV</v-btn>
       <v-btn variant="outlined" :prepend-icon="mdiCog" :to="`/sites/${siteId}/settings`">설정</v-btn>
     </div>
+
+    <v-snackbar :model-value="!!exportFailed" @update:model-value="exportFailed = ''">{{ exportFailed }}</v-snackbar>
 
     <template v-if="!info.data.value.has_data">
       <StateBlock v-if="!snippet.data.value" :loading="snippet.loading.value" :error="snippet.error.value" @retry="snippet.load" />

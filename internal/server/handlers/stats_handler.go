@@ -17,6 +17,7 @@ type StatsQuery interface {
 	Info(ctx context.Context, siteID string) (stats.Info, error)
 	Summary(ctx context.Context, q stats.Query) (stats.Summary, error)
 	Paths(ctx context.Context, q stats.Query, event bool, pg stats.Page) (stats.Ranking[model.PathRow], error)
+	Export(ctx context.Context, q stats.Query) (stats.Export, error)
 	Dimension(ctx context.Context, q stats.Query, kind model.Kind, pg stats.Page) (stats.Ranking[model.ValueRow], error)
 }
 

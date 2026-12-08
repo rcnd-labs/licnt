@@ -17,7 +17,7 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn
 }
 
-export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function send(method: string, url: string, body?: unknown): Promise<Response> {
   let res: Response
   try {
     res = await fetch(url, {
@@ -34,7 +34,22 @@ export async function request<T>(method: string, url: string, body?: unknown): P
     if (res.status === 401 && url !== '/v1/auth/login') onUnauthorized()
     throw new ApiError(e.code ?? 'INTERNAL_ERROR', res.status, e.request_id ?? '', e.message ?? '')
   }
+  return res
+}
+
+export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await send(method, url, body)
   return (res.status === 204 ? undefined : await res.json()) as T
+}
+
+/** 파일을 받아 저장한다. 실패하면 파일을 만들지 않고 ApiError 를 던진다. */
+export async function download(url: string): Promise<void> {
+  const res = await send('GET', url)
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(await res.blob())
+  link.download = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'licnt.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
 }
 
 /** 오류를 화면에 보일 문구로 바꾼다. */
