@@ -25,6 +25,11 @@ const (
 	KeyHitBufferMaxHits    = "hit.buffer_max_hits"
 	KeyHitFlushTimeout     = "hit.flush_timeout"
 	KeyCollectMaxBodyBytes = "collect.max_body_bytes"
+	KeyCollectSessionTTL   = "collect.session_ttl"
+	KeyCollectSaltRotation = "collect.salt_rotation"
+	KeyCollectRateLimit    = "collect.rate_limit_per_minute"
+	KeyCollectMaxPaths     = "collect.max_paths_per_site"
+	KeyServerScriptMaxAge  = "server.script_max_age"
 	KeyTestSiteCode        = "test_site.code"
 	KeyTestSiteName        = "test_site.name"
 	KeyTestSiteDomain      = "test_site.domain"
@@ -45,6 +50,11 @@ const (
 	DefaultBufferMaxHits    = 10000
 	DefaultFlushTimeout     = 10 * time.Second
 	DefaultMaxBodyBytes     = 4096
+	DefaultSessionTTL       = 8 * time.Hour
+	DefaultSaltRotation     = 8 * time.Hour
+	DefaultRateLimit        = 120
+	DefaultMaxPaths         = 10000
+	DefaultScriptMaxAge     = time.Hour
 	DefaultTestSiteCode     = "test"
 	DefaultTestSiteName     = "test site"
 	DefaultTestSiteTimeZone = "UTC"
@@ -75,6 +85,12 @@ type ConfigVo struct {
 	HitFlushTimeout     time.Duration
 	CollectMaxBodyBytes int64
 
+	SessionTTL         time.Duration // 방문 유지 시간
+	SaltRotation       time.Duration // 솔트 교체 주기. SessionTTL 보다 짧을 수 없다
+	RateLimitPerMinute int           // IP 별 수집 요청 상한. 0 은 제한 없음 (prod 는 불가)
+	MaxPathsPerSite    int
+	ScriptMaxAge       time.Duration
+
 	// TestSiteCode 가 있고 stage 가 prod 가 아니면 시작할 때 그 코드의 시험 사이트를 만든다.
 	TestSiteCode   string
 	TestSiteName   string
@@ -93,6 +109,9 @@ func Load(base *apps.BaseAppConf) (*ConfigVo, error) {
 		HitBufferMaxHits:    apps.GetConfInt(KeyHitBufferMaxHits, DefaultBufferMaxHits),
 		CollectMaxBodyBytes: apps.GetConfInt64(KeyCollectMaxBodyBytes, DefaultMaxBodyBytes),
 
+		RateLimitPerMinute: apps.GetConfInt(KeyCollectRateLimit, DefaultRateLimit),
+		MaxPathsPerSite:    apps.GetConfInt(KeyCollectMaxPaths, DefaultMaxPaths),
+
 		TestSiteCode:   apps.GetConfStr(KeyTestSiteCode, ""),
 		TestSiteName:   apps.GetConfStr(KeyTestSiteName, DefaultTestSiteName),
 		TestSiteDomain: apps.GetConfStr(KeyTestSiteDomain, ""),
@@ -109,6 +128,9 @@ func Load(base *apps.BaseAppConf) (*ConfigVo, error) {
 		{&conf.LeaseTTL, KeyLeaseTTL, DefaultLeaseTTL},
 		{&conf.HitFlushInterval, KeyHitFlushInterval, DefaultFlushInterval},
 		{&conf.HitFlushTimeout, KeyHitFlushTimeout, DefaultFlushTimeout},
+		{&conf.SessionTTL, KeyCollectSessionTTL, DefaultSessionTTL},
+		{&conf.SaltRotation, KeyCollectSaltRotation, DefaultSaltRotation},
+		{&conf.ScriptMaxAge, KeyServerScriptMaxAge, DefaultScriptMaxAge},
 	} {
 		v, err := duration(d.key, d.fallback)
 		if err != nil {
@@ -152,6 +174,9 @@ func (c *ConfigVo) validate() error {
 		{KeyLeaseTTL, c.LeaseTTL},
 		{KeyHitFlushInterval, c.HitFlushInterval},
 		{KeyHitFlushTimeout, c.HitFlushTimeout},
+		{KeyCollectSessionTTL, c.SessionTTL},
+		{KeyCollectSaltRotation, c.SaltRotation},
+		{KeyServerScriptMaxAge, c.ScriptMaxAge},
 	} {
 		if p.d <= 0 {
 			return fmt.Errorf("config: %s must be positive, got %s", p.key, p.d)
@@ -176,6 +201,7 @@ func (c *ConfigVo) validate() error {
 		{KeyHitFlushMaxHits, int64(c.HitFlushMaxHits)},
 		{KeyHitBufferMaxHits, int64(c.HitBufferMaxHits)},
 		{KeyCollectMaxBodyBytes, c.CollectMaxBodyBytes},
+		{KeyCollectMaxPaths, int64(c.MaxPathsPerSite)},
 	} {
 		if p.n < 1 {
 			return fmt.Errorf("config: %s must be at least 1, got %d", p.key, p.n)
@@ -184,6 +210,13 @@ func (c *ConfigVo) validate() error {
 	if c.HitBufferMaxHits < c.HitFlushMaxHits {
 		return fmt.Errorf("config: %s (%d) must not be less than %s (%d)",
 			KeyHitBufferMaxHits, c.HitBufferMaxHits, KeyHitFlushMaxHits, c.HitFlushMaxHits)
+	}
+	if c.SaltRotation < c.SessionTTL {
+		return fmt.Errorf("config: %s (%s) must not be shorter than %s (%s)",
+			KeyCollectSaltRotation, c.SaltRotation, KeyCollectSessionTTL, c.SessionTTL)
+	}
+	if c.RateLimitPerMinute < 0 || (c.IsProd() && c.RateLimitPerMinute == 0) {
+		return fmt.Errorf("config: %s must be positive when stage is prod and never negative, got %d", KeyCollectRateLimit, c.RateLimitPerMinute)
 	}
 	if c.IsProd() && c.ReplicaURL == "" {
 		return fmt.Errorf("config: %s is required when stage is prod (데이터가 유실됨)", KeyReplicaURL)

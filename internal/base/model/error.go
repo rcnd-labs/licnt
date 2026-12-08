@@ -11,6 +11,7 @@ const (
 	CodeBadRequest        Code = "BAD_REQUEST"
 	CodeSiteNotFound      Code = "SITE_NOT_FOUND"
 	CodePayloadTooLarge   Code = "PAYLOAD_TOO_LARGE"
+	CodeRateLimited       Code = "RATE_LIMITED"
 	CodeNotWriter         Code = "NOT_WRITER"
 	CodeReplicationFailed Code = "REPLICATION_FAILED"
 	CodeStoreUnavailable  Code = "STORE_UNAVAILABLE"

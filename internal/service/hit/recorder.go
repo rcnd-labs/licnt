@@ -3,7 +3,6 @@ package hit
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"time"
 
@@ -20,12 +19,9 @@ const (
 	DefaultFlushMaxHits  = 1000
 	DefaultBufferMaxHits = 10000
 	DefaultFlushTimeout  = 10 * time.Second
-)
-
-// 종료할 때 다른 인스턴스가 쓰는 중이면 이 간격으로 다시 시도한다. (합해 약 3초, 종료 마감 안)
-const (
-	closeAttempts  = 10
-	closeRetryWait = 300 * time.Millisecond
+	DefaultSessionTTL    = 8 * time.Hour
+	DefaultSaltRotation  = 8 * time.Hour
+	DefaultMaxPaths      = 10000
 )
 
 // 로그 속성 이름.
@@ -48,7 +44,11 @@ type Options struct {
 	FlushMaxHits  int           // 버퍼가 이 건수에 닿으면 간격 전에도 플러시한다
 	BufferMaxHits int           // 플러시에 실패해 쌓일 수 있는 상한. 넘으면 새 히트를 버린다
 	FlushTimeout  time.Duration // 플러시 한 번의 마감
-	Clock         clocks.Clock
+	// SessionTTL 은 방문 유지 시간이다. SaltRotation 은 이보다 짧지 않아야 한다. (설정이 검사한다)
+	SessionTTL      time.Duration
+	SaltRotation    time.Duration
+	MaxPathsPerSite int // 사이트의 경로 수 상한. 넘는 새 경로는 사이트 전체에만 반영한다
+	Clock           clocks.Clock
 }
 
 func (o *Options) fill() {
@@ -63,6 +63,15 @@ func (o *Options) fill() {
 	}
 	if o.FlushTimeout <= 0 {
 		o.FlushTimeout = DefaultFlushTimeout
+	}
+	if o.SessionTTL <= 0 {
+		o.SessionTTL = DefaultSessionTTL
+	}
+	if o.SaltRotation <= 0 {
+		o.SaltRotation = DefaultSaltRotation
+	}
+	if o.MaxPathsPerSite <= 0 {
+		o.MaxPathsPerSite = DefaultMaxPaths
 	}
 	if o.Clock == nil {
 		o.Clock = clocks.SystemClock()
@@ -80,9 +89,8 @@ type Recorder struct {
 
 	flushMu sync.Mutex // 플러시를 하나씩 실행한다
 
-	mu          sync.Mutex // 아래 값을 보호한다
-	buf         model.Delta
-	buffered    int
+	mu          sync.Mutex  // 아래 값을 보호한다
+	buf         []model.Hit // IP 주소와 User-Agent 를 담으므로 메모리에만 두고 반영하면 버린다
 	dropped     int64
 	lastAttempt time.Time
 	lastFlushAt time.Time
@@ -95,7 +103,7 @@ func New(repo Repo, opts Options) *Recorder {
 	opts.fill()
 	return &Recorder{
 		repo: repo, opts: opts, sites: map[string]model.Site{},
-		buf: newDelta(), lastAttempt: opts.Clock.Now(), flushOK: true,
+		lastAttempt: opts.Clock.Now(), flushOK: true,
 	}
 }
 
@@ -119,8 +127,8 @@ func (h *Recorder) site(ctx context.Context, code string) (model.Site, error) {
 	return s, nil
 }
 
-// Record 는 히트 하나를 검증해 버퍼에 더한다. 플러시 조건을 만족하면 이 요청이 플러시를 수행한다.
-// 플러시에 실패해도 히트는 버퍼에 있으므로 오류를 돌려주지 않는다.
+// Record 는 히트 하나를 검증·분류해 버퍼에 더한다. 플러시 조건을 만족하면 이 요청이 플러시를 수행한다.
+// 봇과 미리 읽기 요청은 버리고 성공으로 돌려준다. 플러시에 실패해도 히트는 버퍼에 있으므로 오류를 돌려주지 않는다.
 func (h *Recorder) Record(ctx context.Context, in model.HitReq) error {
 	if in.SiteCode == "" {
 		return badRequest("site_code is required")
@@ -133,17 +141,32 @@ func (h *Recorder) Record(ctx context.Context, in model.HitReq) error {
 	if err != nil {
 		return err
 	}
+	ua := string(in.UserAgent)
+	if in.Prefetch || isBot(ua) {
+		return nil
+	}
 
+	loc, err := time.LoadLocation(site.Timezone)
+	if err != nil {
+		loc = time.UTC
+	}
 	now := h.opts.Clock.Now()
+	ht := model.Hit{
+		SiteID: site.SiteID, Path: path, Event: in.Event, At: now.UTC(), Location: loc,
+		IP: in.IP, UserAgent: in.UserAgent,
+		Referrer: referrer(in.Referrer, hostOf(in.Origin), site.Domain),
+		Browser:  classify(ua, browserRules), OS: classify(ua, osRules),
+		Size: sizeClass(in.ScreenWidth), Language: language(in.AcceptLanguage),
+	}
+
 	h.mu.Lock()
-	if h.buffered >= h.opts.BufferMaxHits {
+	if len(h.buf) >= h.opts.BufferMaxHits {
 		h.dropped++
 		h.mu.Unlock()
 		return nil
 	}
-	addView(h.buf, site.SiteID, path, in.Event, now.UTC().Truncate(time.Hour).Unix())
-	h.buffered++
-	due := h.buffered >= h.opts.FlushMaxHits || now.Sub(h.lastAttempt) >= h.opts.FlushInterval
+	h.buf = append(h.buf, ht)
+	due := len(h.buf) >= h.opts.FlushMaxHits || now.Sub(h.lastAttempt) >= h.opts.FlushInterval
 	h.mu.Unlock()
 
 	if due {
@@ -154,98 +177,9 @@ func (h *Recorder) Record(ctx context.Context, in model.HitReq) error {
 	return nil
 }
 
-// Flush 는 모은 히트를 지금 반영한다.
-func (h *Recorder) Flush(ctx context.Context) error { return h.flush(ctx, false) }
-
-// detach 가 참이면 플러시는 ctx 의 취소를 따르지 않는다. (수집 요청의 방문자가 연결을 끊어도 중단되지 않게 함)
-// 거짓이면 ctx 의 마감 안에 끝낸다. (종료할 때)
-func (h *Recorder) flush(ctx context.Context, detach bool) error {
-	h.flushMu.Lock()
-	defer h.flushMu.Unlock()
-
-	now := h.opts.Clock.Now()
-	h.mu.Lock()
-	h.lastAttempt = now
-	delta, n := h.buf, h.buffered
-	h.buf, h.buffered = newDelta(), 0
-	pending := h.replPending
-	h.mu.Unlock()
-	if delta.IsEmpty() && !pending {
-		return nil
-	}
-
-	base := ctx
-	if detach {
-		base = context.WithoutCancel(ctx)
-	}
-	fctx, cancel := context.WithTimeout(base, h.opts.FlushTimeout)
-	defer cancel()
-	from := h.opts.Clock.Now()
-	var deleted int
-	err := h.repo.Write(fctx, func(ctx context.Context, tx store.Tx) error {
-		if delta.IsEmpty() {
-			return nil // 복제만 다시 시도한다
-		}
-		deleted = 0
-		for id := range siteIDs(delta) {
-			if _, err := tx.GetSite(ctx, id); errors.Is(err, model.ErrSiteNotFound) {
-				dropSite(delta, id) // 삭제된 사이트의 히트는 반영하지 않는다
-				deleted++
-			} else if err != nil {
-				return err
-			}
-		}
-		if delta.IsEmpty() {
-			return nil
-		}
-		return tx.ApplyDelta(ctx, delta)
-	})
-
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.flushOK = err == nil
-	switch model.CodeOf(err) {
-	case "":
-		h.replPending = false
-		h.lastFlushAt = h.opts.Clock.Now()
-		logs.InfoContext(ctx, "flushed", LogKeyHits, n, "deleted_sites", deleted, LogKeyMillis, h.opts.Clock.Now().Sub(from).Milliseconds())
-	case model.CodeReplicationFailed:
-		// DB 에는 반영했다. 다시 더하면 두 번 세므로 버퍼에 되돌리지 않고 복제만 다시 시도한다.
-		h.replPending = true
-		h.lastFlushAt = h.opts.Clock.Now()
-	default:
-		merge(h.buf, delta) // 반영하지 못했으므로 되돌린다
-		h.buffered += n
-	}
-	return err
-}
-
 // Status 는 버퍼의 상태이다.
 func (h *Recorder) Status() model.BufferStatus {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return model.BufferStatus{Buffered: h.buffered, Dropped: h.dropped, LastFlushAt: h.lastFlushAt, FlushOK: h.flushOK}
-}
-
-// Close 는 마지막 플러시를 한다. 작성 권한을 얻지 못하면 잠시 다시 시도한다.
-// 그래도 반영하지 못한 히트는 버리고 버린 수를 기록한다.
-func (h *Recorder) Close(ctx context.Context) error {
-	err := h.flush(ctx, false)
-retry:
-	for i := 1; i < closeAttempts && model.CodeOf(err) == model.CodeNotWriter; i++ {
-		select {
-		case <-ctx.Done():
-			break retry
-		case <-time.After(closeRetryWait):
-			err = h.flush(ctx, false)
-		}
-	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.buffered > 0 {
-		h.dropped += int64(h.buffered)
-		logs.WarnContext(ctx, "dropped hits at close", LogKeyDropped, h.buffered)
-		h.buf, h.buffered = newDelta(), 0
-	}
-	return err
+	return model.BufferStatus{Buffered: len(h.buf), Dropped: h.dropped, LastFlushAt: h.lastFlushAt, FlushOK: h.flushOK}
 }

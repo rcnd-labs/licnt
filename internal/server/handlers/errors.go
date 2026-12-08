@@ -19,6 +19,8 @@ func StatusOf(err error) int {
 		return http.StatusNotFound
 	case model.CodePayloadTooLarge:
 		return http.StatusRequestEntityTooLarge
+	case model.CodeRateLimited:
+		return http.StatusTooManyRequests
 	case model.CodeNotWriter, model.CodeReplicationFailed, model.CodeStoreUnavailable:
 		return http.StatusServiceUnavailable
 	}

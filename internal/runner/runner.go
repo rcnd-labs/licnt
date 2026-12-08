@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/gtcheols/rcnd-common/logs"
 
+	"github.com/gtcheols/rcnd-licnt/frontend"
 	"github.com/gtcheols/rcnd-licnt/internal/base/config"
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository"
@@ -81,6 +83,10 @@ func (r *Runner) assembleData(ctx context.Context) error {
 		FlushMaxHits:  r.conf.HitFlushMaxHits,
 		BufferMaxHits: r.conf.HitBufferMaxHits,
 		FlushTimeout:  r.conf.HitFlushTimeout,
+
+		SessionTTL:      r.conf.SessionTTL,
+		SaltRotation:    r.conf.SaltRotation,
+		MaxPathsPerSite: r.conf.MaxPathsPerSite,
 	})
 	return ensureTestSite(ctx, r.conf, r.repo)
 }
@@ -148,12 +154,21 @@ func ensureTestSite(ctx context.Context, conf *config.ConfigVo, repo *repository
 
 func (r *Runner) assemble(conf *config.ConfigVo) {
 	r.conf = conf
-	deps := server.Deps{MaxBodyBytes: conf.CollectMaxBodyBytes}
+	deps := server.Deps{
+		MaxBodyBytes:       conf.CollectMaxBodyBytes,
+		TrustForwarded:     os.Getenv(envCloudRunService) != "",
+		RateLimitPerMinute: conf.RateLimitPerMinute,
+		Script:             frontend.CountScript(),
+		ScriptMaxAge:       conf.ScriptMaxAge,
+	}
 	if r.hits != nil {
 		deps.Collector = r.hits
 	}
 	if r.repo != nil {
 		deps.Health = r.repo.Ping
+	}
+	if len(deps.Script) == 0 {
+		logs.Warn("count.js is not built, /count.js returns 404 (make web)")
 	}
 	r.handler = server.New(deps)
 }

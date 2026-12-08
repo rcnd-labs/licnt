@@ -81,5 +81,36 @@ func (q *queries) ApplyDelta(ctx context.Context, d model.Delta) error {
 			return err
 		}
 	}
+	for k, c := range d.Dims {
+		if _, err := dbs.Exec(ctx, q.db, `
+			INSERT INTO dim_stat (site_id, kind, path, day, value, views, visits)
+			VALUES (:site, :kind, :path, :day, :value, :views, :visits)
+			ON CONFLICT(site_id, kind, path, day, value) DO UPDATE SET
+			    views = views + excluded.views, visits = visits + excluded.visits`,
+			dbs.P{"site": k.SiteID, "kind": string(k.Kind), "path": k.Path, "day": k.Day, "value": k.Value,
+				"views": c.Views, "visits": c.Visits}); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+type nRow struct {
+	N int `db:"n"`
+}
+
+// ExistsPath 는 사이트에 그 경로의 집계가 있는지 알려 준다.
+func (q *queries) ExistsPath(ctx context.Context, siteID, path string, event bool) (bool, error) {
+	r, err := dbs.SelectOne[nRow](ctx, q.db, `
+		SELECT EXISTS(SELECT 1 FROM page_stat WHERE site_id = :site AND path = :path AND is_event = :ev) AS n`,
+		dbs.P{"site": siteID, "path": path, "ev": b2i(event)})
+	return r.N != 0, err
+}
+
+// CountPaths 는 사이트의 서로 다른 경로 수이다.
+func (q *queries) CountPaths(ctx context.Context, siteID string, event bool) (int, error) {
+	r, err := dbs.SelectOne[nRow](ctx, q.db, `
+		SELECT count(DISTINCT path) AS n FROM page_stat WHERE site_id = :site AND is_event = :ev AND path <> ''`,
+		dbs.P{"site": siteID, "ev": b2i(event)})
+	return r.N, err
 }

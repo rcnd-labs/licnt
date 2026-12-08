@@ -30,6 +30,7 @@ func valid() *ConfigVo {
 		Port: 8080, StorePath: "/tmp/x.db",
 		ReplicaShutdownSync: time.Second, LeaseTTL: time.Second, HitFlushInterval: time.Second, HitFlushTimeout: time.Second,
 		HitFlushMaxHits: 10, HitBufferMaxHits: 100, CollectMaxBodyBytes: 100,
+		SessionTTL: time.Hour, SaltRotation: time.Hour, ScriptMaxAge: time.Hour, MaxPathsPerSite: 10,
 	}
 }
 
@@ -45,9 +46,12 @@ func TestValidate(t *testing.T) {
 		"보관 기간 음수":  func(c *ConfigVo) { c.ReplicaRetention = -time.Second },
 		"플러시 간격 음수": func(c *ConfigVo) { c.HitFlushInterval = -time.Second },
 		"플러시 건수 0":  func(c *ConfigVo) { c.HitFlushMaxHits = 0 },
-		"버퍼가 플러시 건수보다 작음": func(c *ConfigVo) { c.HitBufferMaxHits = 5 },
-		"본문 상한 0":         func(c *ConfigVo) { c.CollectMaxBodyBytes = 0 },
-		"운영인데 복제본 없음":     func(c *ConfigVo) { c.Stage = apps.StageTypeProd },
+		"버퍼가 플러시 건수보다 작음":   func(c *ConfigVo) { c.HitBufferMaxHits = 5 },
+		"솔트 교체가 방문 유지보다 짧음": func(c *ConfigVo) { c.SaltRotation = time.Minute },
+		"요청 제한 음수":          func(c *ConfigVo) { c.RateLimitPerMinute = -1 },
+		"운영인데 요청 제한 없음":     func(c *ConfigVo) { c.Stage, c.ReplicaURL = apps.StageTypeProd, "gs://b/p" },
+		"본문 상한 0":           func(c *ConfigVo) { c.CollectMaxBodyBytes = 0 },
+		"운영인데 복제본 없음":       func(c *ConfigVo) { c.Stage = apps.StageTypeProd },
 	} {
 		c := valid()
 		mod(c)
@@ -56,7 +60,7 @@ func TestValidate(t *testing.T) {
 		}
 	}
 	prod := valid()
-	prod.Stage, prod.ReplicaURL = apps.StageTypeProd, "gs://b/p"
+	prod.Stage, prod.ReplicaURL, prod.RateLimitPerMinute = apps.StageTypeProd, "gs://b/p", 120
 	if err := prod.validate(); err != nil {
 		t.Fatalf("운영 + 복제본: %v", err)
 	}
