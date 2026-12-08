@@ -31,6 +31,7 @@ type Hit struct {
 	OS       string
 	Size     string
 	Language string
+	Campaign string
 }
 
 // Kind 는 항목 집계의 종류이다.

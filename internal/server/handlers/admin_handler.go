@@ -70,12 +70,17 @@ type siteRequest struct {
 	Timezone       *string `json:"timezone"`
 	RetentionDays  *int    `json:"retention_days"`
 	CounterEnabled *bool   `json:"counter_enabled"`
+
+	RestrictDomain   *bool     `json:"restrict_domain"`
+	ExcludeLocalhost *bool     `json:"exclude_localhost"`
+	ExcludedIPs      *[]string `json:"excluded_ips"`
 }
 
 func (r siteRequest) input() admin.SiteInput {
 	return admin.SiteInput{
 		Name: r.Name, Domain: r.Domain, Timezone: r.Timezone,
 		RetentionDays: r.RetentionDays, CounterEnabled: r.CounterEnabled,
+		RestrictDomain: r.RestrictDomain, ExcludeLocalhost: r.ExcludeLocalhost, ExcludedIPs: r.ExcludedIPs,
 	}
 }
 

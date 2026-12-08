@@ -23,6 +23,7 @@ type HitReq struct {
 	Path        string // 이벤트이면 이벤트 이름
 	Event       bool
 	Referrer    string
+	Query       string // 페이지 URL 의 쿼리 문자열. 캠페인 값만 뽑고 버린다
 	ScreenWidth int
 
 	// 요청 헤더에서 얻는 값

@@ -76,6 +76,7 @@ type hitBody struct {
 	Event    bool   `json:"event"`
 
 	Referrer    string `json:"referrer"`
+	Query       string `json:"query"`
 	ScreenWidth int    `json:"screen_width"`
 }
 
@@ -102,7 +103,7 @@ func (h *Collect) parseHitReq(w http.ResponseWriter, r *http.Request) (model.Hit
 		ev, _ := strconv.ParseBool(q.Get("event"))
 		width, _ := strconv.Atoi(q.Get("screen_width"))
 		return model.HitReq{SiteCode: q.Get("site_code"), Path: q.Get("path"), Event: ev,
-			Referrer: q.Get("referrer"), ScreenWidth: width}, nil
+			Referrer: q.Get("referrer"), Query: q.Get("query"), ScreenWidth: width}, nil
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, h.maxBody))
 	if err != nil {
@@ -116,7 +117,7 @@ func (h *Collect) parseHitReq(w http.ResponseWriter, r *http.Request) (model.Hit
 		return model.HitReq{}, model.NewError(model.CodeBadRequest, "invalid json", err)
 	}
 	return model.HitReq{SiteCode: b.SiteCode, Path: b.Path, Event: b.Event,
-		Referrer: b.Referrer, ScreenWidth: b.ScreenWidth}, nil
+		Referrer: b.Referrer, Query: b.Query, ScreenWidth: b.ScreenWidth}, nil
 }
 
 // readHeaders 는 요청 헤더에서 얻는 값을 채운다.

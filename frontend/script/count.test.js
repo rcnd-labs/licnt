@@ -115,3 +115,61 @@ describe('count.js', () => {
     expect(calls).toEqual([['https://stats.example/count', 'POST', true]])
   })
 })
+
+describe('count.js 이벤트, 캠페인, 제외', () => {
+  it('data-licnt-event 를 누르면 이벤트를 보낸다. 전파를 막아도 받는다', () => {
+    const { sent, window } = load()
+    window.document.body.innerHTML = '<a data-licnt-event="download-pdf"><span>내려받기</span></a><button>x</button>'
+    const span = window.document.querySelector('span')
+    span.addEventListener('click', (e) => e.stopPropagation())
+    span.click()
+    window.document.querySelector('button').click()
+    expect(sent.slice(1).map((b) => [b.path, b.event, b.referrer])).toEqual([['download-pdf', true, '']])
+  })
+
+  it('캠페인 파라미터만 첫 페이지뷰에 담는다', () => {
+    const { sent, window } = load({ url: 'https://blog.example/a?email=x@y.example&utm_source=news&ref=r' })
+    window.licnt.count({ path: '/b' })
+    expect(sent[0].query).toBe('utm_source=news&ref=r')
+    expect(sent[1].query).toBeUndefined()
+    expect(JSON.stringify(sent)).not.toContain('email')
+  })
+
+  it('#licnt-ignore 로 열 때마다 제외를 켜고 끈다', () => {
+    const notices = []
+    let store
+    const open = (url) =>
+      load({
+        url,
+        before: (w) => {
+          w.alert = (m) => notices.push(m)
+          for (const [k, v] of Object.entries(store ?? {})) w.localStorage.setItem(k, v)
+        },
+      })
+    const keep = (w) => (store = { ...w.localStorage })
+
+    const on = open('https://blog.example/#licnt-ignore')
+    expect(on.sent).toEqual([])
+    keep(on.window)
+    const next = open('https://blog.example/posts/a')
+    expect(next.sent).toEqual([])
+    next.window.licnt.count({ path: 'e', event: true })
+    expect(next.sent).toEqual([])
+    const off = open('https://blog.example/#licnt-ignore')
+    expect(off.sent).toHaveLength(1)
+    expect(off.window.localStorage.getItem('licnt_ignore')).toBeNull()
+    expect(notices).toHaveLength(2)
+  })
+
+  it('저장소를 쓸 수 없어도 보낸다', () => {
+    const { sent } = load({
+      before: (w) =>
+        Object.defineProperty(w, 'localStorage', {
+          get() {
+            throw new Error('denied')
+          },
+        }),
+    })
+    expect(sent).toHaveLength(1)
+  })
+})
