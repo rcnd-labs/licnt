@@ -1,0 +1,38 @@
+import { onScopeDispose, ref, shallowRef } from 'vue'
+
+/**
+ * 조회 하나의 상태. 늦게 온 이전 응답은 버린다. 3초를 넘으면 slow 이다. (콜드 스타트 안내)
+ */
+export function useLoad<T>(fetcher: () => Promise<T>) {
+  const data = shallowRef<T>()
+  const error = shallowRef<unknown>()
+  const loading = ref(false)
+  const slow = ref(false)
+  let seq = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  async function load() {
+    const mine = ++seq
+    loading.value = true
+    slow.value = false
+    error.value = undefined
+    clearTimeout(timer)
+    timer = setTimeout(() => (slow.value = true), 3000)
+    try {
+      const result = await fetcher()
+      if (mine === seq) data.value = result
+    } catch (e) {
+      if (mine === seq) {
+        data.value = undefined
+        error.value = e
+      }
+    } finally {
+      if (mine === seq) {
+        loading.value = false
+        clearTimeout(timer)
+      }
+    }
+  }
+  onScopeDispose(() => clearTimeout(timer))
+  return { data, error, loading, slow, load }
+}

@@ -137,6 +137,7 @@ func (r *Runner) assemble(conf *config.ConfigVo) error {
 		TrustForwarded:     trustForwarded,
 		RateLimitPerMinute: conf.RateLimitPerMinute,
 		Script:             frontend.CountScript(),
+		Web:                frontend.Web(),
 		ScriptMaxAge:       conf.ScriptMaxAge,
 		Auth:               authn,
 		BaseURL:            conf.BaseURL,

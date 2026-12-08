@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"time"
@@ -24,6 +25,7 @@ type Deps struct {
 	RateLimitPerMinute int           // IP 별 수집 요청 상한. 0 은 제한 없음
 	Script             []byte        // count.js
 	ScriptMaxAge       time.Duration // count.js 의 캐시 허용 시간
+	Web                fs.FS         // 빌드한 관리자 화면. 없으면 화면 경로를 등록하지 않는다
 
 	// 관리·통계·카운터. nil 이면 해당 경로를 등록하지 않는다. (Auth 가 nil 이면 /v1 은 로그인할 수 없다)
 	Auth          handlers.Authenticator
@@ -59,6 +61,12 @@ func New(d Deps) http.Handler {
 	e.HTTPErrorHandler = handlers.HandleError
 	e.Pre(observe(d.Clock)) // 라우팅 전에 실행하므로 없는 경로(404)와 허용하지 않는 메서드(405)도 포함한다
 
+	if web := handlers.NewWeb(d.Web); web != nil {
+		for _, p := range handlers.ScreenPaths {
+			e.GET(p, web.GetScreen)
+		}
+		e.GET("/assets/*", web.GetAsset)
+	}
 	e.GET("/health/check", health.CheckHealth)
 	e.GET("/count.js", collect.GetScript)
 	e.GET("/count", collect.CountHit, limit)

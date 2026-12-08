@@ -2,7 +2,7 @@
 
 쿠키를 쓰지 않는 경량 웹 방문 분석 서비스입니다. Cloud Run + SQLite + Litestream 을 대상으로 합니다.
 
-현재(v0.2 진행 중)는 수집, 집계, 관리·조회 API 를 제공합니다.
+현재(v0.2 진행 중)는 수집, 집계, 관리·조회 API 와 관리자 화면을 제공합니다.
 
 - `GET /count.js` : 추적 스크립트입니다. `<script async src="https://<host>/count.js" data-site-code="SITE_CODE"></script>`
 - `GET|POST /count` : 히트를 받아 메모리에 모았다가 DB 에 반영합니다. (GET 은 1x1 GIF, POST 는 204) 봇과 미리 읽기 요청은 세지 않습니다.
@@ -11,7 +11,8 @@
 - 복제본(Litestream)에서 복원하고, 작성 권한(임대)을 가진 인스턴스만 씁니다. 복제본 URL 이 없으면 복제하지 않습니다.
 - `GET /counter?site_code=..&path=..` : 오늘·누적의 페이지뷰와 방문 수입니다. 카운터를 공개한 사이트만 응답하며 히트를 기록하지 않습니다.
 - `/v1/auth/login`, `/v1/admin/sites`, `/v1/sites/{siteId}...` : 관리자 로그인(세션 쿠키), 사이트 관리, 통계 조회입니다.
-- 관리자 화면, API 토큰, CSV 내보내기는 아직 없습니다.
+- `/` : 관리자 화면(Vue 3, Vuetify 4)입니다. 로그인, 사이트 목록·통계·설정을 봅니다.
+- API 토큰, CSV 내보내기, 이벤트·캠페인, 시스템 상태 화면은 아직 없습니다.
 
 ## 개발
 
@@ -22,7 +23,7 @@
 go work use ./rcnd-licnt
 
 # rcnd-licnt 에서
-make check    # build, vet, gofmt 검사, test (의존 규칙 포함), count.js 테스트와 크기 검사 (Node 필요)
+make check    # build, vet, gofmt 검사, test (의존 규칙 포함), 화면 타입 검사와 테스트, count.js 크기 검사 (Node 필요)
 make run      # 로컬 실행 (기본 포트 8080, 복제 없음)
 curl http://localhost:8080/health/check
 ```
@@ -37,7 +38,9 @@ openssl rand -base64 32             # ADMIN_SESSION_KEY='...' 에
 REPLICA_URL=file://$PWD/.replica make run
 ```
 
-다른 터미널에서 사이트를 만들고 수집해 봅니다.
+브라우저에서 `http://localhost:8080/` 을 엽니다. 화면만 고칠 때는 서버를 띄운 채 `cd frontend && npm run dev` 를 씁니다.
+
+API 로 사이트를 만들고 수집할 수도 있습니다.
 
 ```sh
 curl -c .cookie -d '{"password":"<비밀번호>"}' http://localhost:8080/v1/auth/login
@@ -69,8 +72,8 @@ curl -b .cookie http://localhost:8080/v1/sites/<site_id>/summary
 cmd/licnt            서버 진입점
 cmd/licnt-tool       운영 도구 (hash-password)
 internal/runner      앱 생명주기, 의존성 조립
-frontend             count.js (npm 프로젝트)
-internal/server      HTTP (수집, 카운터, 관리·통계 API, 상태 확인)
+frontend             관리자 화면(src)과 count.js (npm 프로젝트)
+internal/server      HTTP (관리자 화면 파일, 수집, 카운터, 관리·통계 API, 상태 확인)
 internal/service     hit(검증, 버퍼, 플러시), stats(통계·카운터), admin(사이트), auth(비밀번호, 세션)
 internal/repository  데이터 접근의 입구 (읽기, 쓰기 직렬화, 작성 권한, 복원, 복제 확정)
 internal/repository/store/sqlite     SQLite 저장소
