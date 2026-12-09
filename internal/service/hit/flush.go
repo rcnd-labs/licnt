@@ -100,6 +100,7 @@ func (h *Recorder) sum(ctx context.Context, tx judge, hits []model.Hit) (model.D
 		return d, 0, err
 	}
 	paths := &pathLimit{tx: tx, max: h.opts.MaxPathsPerSite, known: map[pathKey]bool{}, counts: map[pathKey]int{}}
+	values := &valueLimit{tx: tx, max: h.opts.MaxValuesPerDay, known: map[valueKey]bool{}, counts: map[dayKind]int{}}
 	sites := map[string]bool{} // 사이트가 있는지
 	deleted := 0
 	for _, ht := range hits {
@@ -119,6 +120,13 @@ func (h *Recorder) sum(ctx context.Context, tx judge, hits []model.Hit) (model.D
 			continue
 		}
 
+		var dims []dimValue
+		if !ht.Event {
+			if dims, err = values.resolve(ctx, ht); err != nil {
+				return d, 0, err
+			}
+		}
+
 		// 이벤트는 이벤트 이름의 행만, 페이지뷰는 경로의 행과 사이트 전체의 행에 반영한다.
 		var targets []string
 		ok, err := paths.allow(ctx, ht.SiteID, ht.Path, ht.Event)
@@ -136,7 +144,7 @@ func (h *Recorder) sum(ctx context.Context, tx judge, hits []model.Hit) (model.D
 			if err != nil {
 				return d, 0, err
 			}
-			add(d, ht, p, visit)
+			add(d, ht, p, visit, dims)
 		}
 	}
 	return d, deleted, nil
@@ -180,6 +188,73 @@ func (l *pathLimit) allow(ctx context.Context, siteID, path string, event bool) 
 		l.counts[site] = n
 	}
 	l.known[k] = ok
+	return ok, nil
+}
+
+type valueKey struct {
+	siteID string
+	kind   model.Kind
+	day    string
+	value  string
+}
+
+type dayKind struct {
+	siteID string
+	kind   model.Kind
+	day    string
+}
+
+// valueLimit 은 사이트의 한 날짜·종류에서 서로 다른 항목 값의 수 상한을 적용한다.
+// (위조한 유입 경로나 캠페인 값으로 DB 가 늘어나는 것을 막는다) 판단은 사이트 전체의 행을 기준으로 하고,
+// 같은 날의 페이지별 행도 같은 결과를 따른다.
+type valueLimit struct {
+	tx     store.Reader
+	max    int
+	known  map[valueKey]bool // 이번 합산에서 판단한 값. 참이면 허용
+	counts map[dayKind]int   // 판단을 시작할 때 읽은 값의 수에 이번에 허용한 값을 더한 수
+}
+
+// resolve 는 히트의 항목 값에 상한을 적용한다. 상한을 넘는 새 값은 model.ValueOther 로 바꾼다.
+func (l *valueLimit) resolve(ctx context.Context, h model.Hit) ([]dimValue, error) {
+	dims := dimValues(h)
+	day := hitDay(h)
+	for i, dim := range dims {
+		if dim.value == "" || dim.value == model.ValueOther {
+			continue // 직접 방문과 합산 값은 늘 허용한다
+		}
+		k := valueKey{h.SiteID, dim.kind, day, dim.value}
+		allowed, done := l.known[k]
+		if !done {
+			var err error
+			if allowed, err = l.allow(ctx, k); err != nil {
+				return nil, err
+			}
+			l.known[k] = allowed
+		}
+		if !allowed {
+			dims[i].value = model.ValueOther
+		}
+	}
+	return dims, nil
+}
+
+func (l *valueLimit) allow(ctx context.Context, k valueKey) (bool, error) {
+	exists, err := l.tx.ExistsValue(ctx, k.siteID, k.kind, k.day, k.value)
+	if err != nil || exists {
+		return exists, err
+	}
+	dk := dayKind{k.siteID, k.kind, k.day}
+	n, counted := l.counts[dk]
+	if !counted {
+		if n, err = l.tx.CountValues(ctx, k.siteID, k.kind, k.day); err != nil {
+			return false, err
+		}
+	}
+	ok := n < l.max
+	if ok {
+		n++
+	}
+	l.counts[dk] = n
 	return ok, nil
 }
 

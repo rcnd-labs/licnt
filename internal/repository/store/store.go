@@ -51,6 +51,10 @@ type StatsReader interface {
 	ExistsPath(ctx context.Context, siteID, path string, event bool) (bool, error)
 	// CountPaths 는 사이트의 서로 다른 경로(이벤트이면 이름) 수이다. 사이트 전체 행은 빼고 센다.
 	CountPaths(ctx context.Context, siteID string, event bool) (int, error)
+	// ExistsValue 는 그날 사이트 전체의 항목 집계에 그 값이 있는지 알려 준다.
+	ExistsValue(ctx context.Context, siteID string, kind model.Kind, day, value string) (bool, error)
+	// CountValues 는 그날 사이트 전체의 항목 집계에 있는 서로 다른 값의 수이다.
+	CountValues(ctx context.Context, siteID string, kind model.Kind, day string) (int, error)
 	// GetFirstHour 는 from 부터의 가장 이른 시간 집계의 시각이다.
 	GetFirstHour(ctx context.Context, siteID string, from time.Time) (hour time.Time, found bool, err error)
 }

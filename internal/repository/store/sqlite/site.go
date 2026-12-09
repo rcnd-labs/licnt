@@ -12,7 +12,10 @@ import (
 )
 
 // queries 는 Reader 와 Tx 의 구현이다. 트랜잭션 안에서는 ctx 가 트랜잭션을 싣고 있다.
-type queries struct{ db *dbs.DB }
+type queries struct {
+	db  *dbs.DB
+	dic *dicCache // 쓰기 트랜잭션에서만 있다
+}
 
 type siteRow struct {
 	SiteID           string `db:"site_id"`
@@ -36,9 +39,9 @@ const siteColumns = `site_id, site_code, name, domain, timezone, retention_days,
 // 컴파일할 때 이어 붙는 상수이다. 실행 중에 문자열을 더하지 않는다.
 const (
 	selectSite = `SELECT ` + siteColumns + `, cleaned_day, detail_from FROM site`
-	upsertSite = `INSERT INTO site (` + siteColumns + `)
+	upsertSite = `INSERT INTO site (` + siteColumns + `, site_no)
 		VALUES (:site_id, :site_code, :name, :domain, :timezone, :retention_days, :counter_enabled,
-		        :restrict_domain, :exclude_localhost, :excluded_ips, :created_at)
+		        :restrict_domain, :exclude_localhost, :excluded_ips, :created_at, (SELECT coalesce(max(site_no), 0) + 1 FROM site))
 		ON CONFLICT(site_id) DO UPDATE SET
 		    site_code = excluded.site_code, name = excluded.name, domain = excluded.domain,
 		    timezone = excluded.timezone, retention_days = excluded.retention_days,
@@ -141,9 +144,10 @@ func (q *queries) UpdateCleanup(ctx context.Context, siteID, cleanedDay, detailF
 
 // 사이트에 딸린 데이터를 지우는 문장이다. 사이트 행은 마지막에 지운다.
 var deleteSite = []string{
-	`DELETE FROM page_stat WHERE site_id = :site`,
-	`DELETE FROM dim_stat WHERE site_id = :site`,
-	`DELETE FROM total_counter WHERE site_id = :site`,
+	`DELETE FROM page_stat WHERE site_no = (SELECT site_no FROM site WHERE site_id = :site)`,
+	`DELETE FROM dim_stat WHERE site_no = (SELECT site_no FROM site WHERE site_id = :site)`,
+	`DELETE FROM total_counter WHERE site_no = (SELECT site_no FROM site WHERE site_id = :site)`,
+	`DELETE FROM path_dic WHERE site_no = (SELECT site_no FROM site WHERE site_id = :site)`,
 	`DELETE FROM visitor WHERE site_id = :site`,
 	`DELETE FROM api_token WHERE site_id = :site`,
 	`DELETE FROM site WHERE site_id = :site`,

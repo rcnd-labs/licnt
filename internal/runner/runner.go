@@ -90,6 +90,7 @@ func (r *Runner) assembleData(ctx context.Context) error {
 		SessionTTL:      r.conf.SessionTTL,
 		SaltRotation:    r.conf.SaltRotation,
 		MaxPathsPerSite: r.conf.MaxPathsPerSite,
+		MaxValuesPerDay: r.conf.MaxValuesPerDay,
 	})
 	return nil
 }

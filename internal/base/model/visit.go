@@ -47,6 +47,9 @@ const (
 	KindLanguage Kind = "language"
 )
 
+// ValueOther 는 사이트의 한 날짜·종류에서 서로 다른 값의 수가 상한에 닿은 뒤의 새 값을 합산하는 값이다.
+const ValueOther = "(other)"
+
 // DimKey 는 항목 집계의 키이다. Path 가 빈 값이면 사이트 전체이다.
 type DimKey struct {
 	SiteID string

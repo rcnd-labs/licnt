@@ -127,3 +127,68 @@ func TestCleanupCompactsDetail(t *testing.T) {
 		t.Error("같은 날에 다시 정리했다")
 	}
 }
+
+func TestValueLimitFoldsNewValuesIntoOther(t *testing.T) {
+	repo := newFakeRepo(t, model.Site{SiteID: "s1", SiteCode: "code1", Timezone: "Asia/Seoul", RetentionDays: 100})
+	h, _ := newRec(t, repo, func(o *Options) { o.MaxValuesPerDay = 2 })
+	send := func(referrer string) {
+		t.Helper()
+		req := hitReq("code1", "/a", false)
+		req.Referrer = referrer
+		if err := h.Record(context.Background(), req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 보류 중인 히트도 같은 규칙으로 보인다. 플러시 전후가 같아야 한다.
+	read := func() map[string]int64 {
+		t.Helper()
+		out := map[string]int64{}
+		for _, path := range []string{"", "/a"} {
+			err := h.View(context.Background(), "s1", func(ctx context.Context, rd store.Reader, pending model.Delta) error {
+				rows, err := rd.SelectDimension(ctx, model.DimQuery{SiteID: "s1", Path: path, Kind: model.KindReferrer, FromDay: "2026-12-06", ToDay: "2026-12-06"})
+				for _, r := range rows {
+					out[path+"|"+r.Value] += r.Views
+				}
+				for k, c := range pending.Dims {
+					if k.Kind == model.KindReferrer && k.Path == path {
+						out[path+"|"+k.Value] += c.Views
+					}
+				}
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		return out
+	}
+	for _, r := range []string{"https://a.example/", "https://b.example/", "https://c.example/", "https://a.example/", "https://d.example/", ""} {
+		send(r)
+	}
+	want := map[string]int64{
+		"|https://a.example": 2, "|https://b.example": 1, "|" + model.ValueOther: 2, "|": 1,
+		"/a|https://a.example": 2, "/a|https://b.example": 1, "/a|" + model.ValueOther: 2, "/a|": 1,
+	}
+	check := func(when string) {
+		t.Helper()
+		got := read()
+		for k, v := range want {
+			if got[k] != v {
+				t.Errorf("%s: %q = %d, want %d (전체 %v)", when, k, got[k], v, got)
+			}
+		}
+		if len(got) != len(want) {
+			t.Errorf("%s: 값의 종류 = %d, want %d (%v)", when, len(got), len(want), got)
+		}
+	}
+	check("플러시 전")
+	if err := h.Flush(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	check("플러시 후")
+
+	// 이미 있는 값은 상한에 닿은 뒤에도 더해진다.
+	send("https://a.example/")
+	want["|https://a.example"], want["/a|https://a.example"] = 3, 3
+	check("다시 더한 뒤")
+}

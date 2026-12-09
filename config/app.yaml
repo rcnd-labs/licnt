@@ -27,6 +27,7 @@ collect:
   session_ttl: 8h # 방문 유지 시간 (첫 히트부터)
   salt_rotation: 8h # 솔트 교체 주기. session_ttl 보다 짧을 수 없다
   rate_limit_per_minute: 120 # IP 별 수집 요청 상한. 0 은 제한 없음 (stage=prod 는 불가)
+  max_values_per_day: 500 # 사이트의 한 날짜·항목 종류별 서로 다른 값의 상한. 넘으면 (other) 로 합산
   max_paths_per_site: 10000
   max_body_bytes: 4096
 counter:
