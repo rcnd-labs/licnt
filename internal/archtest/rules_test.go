@@ -16,7 +16,7 @@ import (
 
 const modulePath = "github.com/gtcheols/rcnd-licnt"
 
-const commonPath = "github.com/gtcheols/rcnd-common/"
+const commonPath = "github.com/rcnd-labs/rcnd-common/"
 
 var shared = []string{"internal/base/model"}
 

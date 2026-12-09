@@ -16,7 +16,7 @@ import (
 	ls "github.com/benbjohnson/litestream"
 	_ "github.com/benbjohnson/litestream/file" // file:// 복제본
 	_ "github.com/benbjohnson/litestream/gs"   // gs:// 복제본
-	"github.com/gtcheols/rcnd-common/clocks"
+	"github.com/rcnd-labs/rcnd-common/clocks"
 	"github.com/superfly/ltx"
 
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"

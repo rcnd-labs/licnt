@@ -4,8 +4,8 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/gtcheols/rcnd-common/apps"
-	"github.com/gtcheols/rcnd-common/logs"
+	"github.com/rcnd-labs/rcnd-common/apps"
+	"github.com/rcnd-labs/rcnd-common/logs"
 )
 
 // envCloudRunService 는 Cloud Run 이 컨테이너에 넣는 환경변수이다.

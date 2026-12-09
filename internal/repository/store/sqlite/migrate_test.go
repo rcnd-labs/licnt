@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gtcheols/rcnd-common/dbs"
+	"github.com/rcnd-labs/rcnd-common/dbs"
 )
 
 // 번호가 이어지지 않는 목록(오래된 파일을 지우고 기준 스키마로 합친 경우)을 흉내 낸다. 각 파일은 번호별 표를 만든다.

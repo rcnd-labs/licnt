@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/gtcheols/rcnd-common/dbs"
+	"github.com/rcnd-labs/rcnd-common/dbs"
 )
 
 // DeleteStatsBefore 는 보관 기간이 지난 시간 집계와 항목 집계를 limit 행까지 지운다.

@@ -4,9 +4,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtcheols/rcnd-common/clocks"
-	"github.com/gtcheols/rcnd-common/dss"
 	"github.com/labstack/echo/v5"
+	"github.com/rcnd-labs/rcnd-common/clocks"
+	"github.com/rcnd-labs/rcnd-common/dss"
 
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/server/handlers"
