@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtcheols/rcnd-common/apps"
-	"github.com/gtcheols/rcnd-common/clocks"
-	"github.com/gtcheols/rcnd-common/logs"
+	"github.com/rcnd-labs/rcnd-common/apps"
+	"github.com/rcnd-labs/rcnd-common/clocks"
+	"github.com/rcnd-labs/rcnd-common/logs"
 
 	"github.com/gtcheols/rcnd-licnt/frontend"
 	"github.com/gtcheols/rcnd-licnt/internal/base/config"

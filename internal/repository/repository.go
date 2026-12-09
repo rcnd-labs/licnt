@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gtcheols/rcnd-common/clocks"
-	"github.com/gtcheols/rcnd-common/logs"
+	"github.com/rcnd-labs/rcnd-common/clocks"
+	"github.com/rcnd-labs/rcnd-common/logs"
 
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"

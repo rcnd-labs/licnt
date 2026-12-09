@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gtcheols/rcnd-common/clocks"
 	"github.com/labstack/echo/v5"
+	"github.com/rcnd-labs/rcnd-common/clocks"
 
 	"github.com/gtcheols/rcnd-licnt/internal/server/handlers"
 )
