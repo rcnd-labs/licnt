@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/gtcheols/rcnd-common/dbs"
+	"github.com/rcnd-labs/rcnd-common/dbs"
 
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 )
