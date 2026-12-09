@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtcheols/rcnd-common/clocks"
+	"github.com/rcnd-labs/rcnd-common/clocks"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"

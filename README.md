@@ -20,7 +20,7 @@
 
 ## 개발
 
-`github.com/gtcheols/rcnd-common` 은 rcnd 루트의 `go.work` 로 해석합니다. `go.mod` 에 `require` 를 두지 않으며, 다른 의존성은 `GOWORK=off go get` 으로 추가합니다.
+`github.com/rcnd-labs/rcnd-common` 은 rcnd 루트의 `go.work` 로 해석합니다. `go.mod` 에 `require` 를 두지 않으며, 다른 의존성은 `GOWORK=off go get` 으로 추가합니다.
 
 ```sh
 # rcnd 루트에서 한 번

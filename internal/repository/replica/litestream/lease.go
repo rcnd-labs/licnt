@@ -8,7 +8,7 @@ import (
 
 	"cloud.google.com/go/storage"
 	ls "github.com/benbjohnson/litestream"
-	"github.com/gtcheols/rcnd-common/clocks"
+	"github.com/rcnd-labs/rcnd-common/clocks"
 
 	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
 )

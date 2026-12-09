@@ -6,9 +6,9 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/gtcheols/rcnd-common/ctxs"
-	"github.com/gtcheols/rcnd-common/logs"
 	"github.com/labstack/echo/v5"
+	"github.com/rcnd-labs/rcnd-common/ctxs"
+	"github.com/rcnd-labs/rcnd-common/logs"
 
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 )
