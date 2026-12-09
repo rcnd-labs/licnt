@@ -40,6 +40,7 @@ const (
 	KeyAdminSessionTTL     = "admin.session_ttl"
 	KeyCounterCacheMaxAge  = "counter.cache_max_age"
 	KeyStatsRetentionDays  = "stats.default_retention_days"
+	KeyStatsDetailDays     = "stats.detail_retention_days"
 )
 
 // 기본값.
@@ -65,6 +66,7 @@ const (
 	DefaultAdminSessionTTL = 720 * time.Hour
 	DefaultCounterMaxAge   = time.Minute
 	DefaultRetentionDays   = 730
+	DefaultDetailDays      = 90
 	DefaultStoreMaxSizeMB  = 150
 )
 
@@ -109,6 +111,7 @@ type ConfigVo struct {
 	AdminSessionTTL      time.Duration
 	CounterCacheMaxAge   time.Duration
 	DefaultRetentionDays int // 사이트를 만들 때의 집계 보관 일수
+	DetailRetentionDays  int // 시간 단위 집계와 페이지별 항목 집계를 남기는 일수
 }
 
 // Load 는 로딩된 설정에서 ConfigVo 를 만들고 검증한다.
@@ -132,6 +135,7 @@ func Load(base *apps.BaseAppConf) (*ConfigVo, error) {
 		AdminPasswordHash:    model.Private(apps.GetConfStr(KeyAdminPasswordHash, "")),
 		AdminSessionKey:      model.Private(apps.GetConfStr(KeyAdminSessionKey, "")),
 		DefaultRetentionDays: apps.GetConfInt(KeyStatsRetentionDays, DefaultRetentionDays),
+		DetailRetentionDays:  apps.GetConfInt(KeyStatsDetailDays, DefaultDetailDays),
 	}
 	for _, d := range []struct {
 		dst      *time.Duration
@@ -227,6 +231,7 @@ func (c *ConfigVo) validate() error {
 		{KeyCollectMaxBodyBytes, c.CollectMaxBodyBytes},
 		{KeyCollectMaxPaths, int64(c.MaxPathsPerSite)},
 		{KeyStatsRetentionDays, int64(c.DefaultRetentionDays)},
+		{KeyStatsDetailDays, int64(c.DetailRetentionDays)},
 	} {
 		if p.n < 1 {
 			return fmt.Errorf("config: %s must be at least 1, got %d", p.key, p.n)

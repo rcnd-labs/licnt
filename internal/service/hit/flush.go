@@ -86,7 +86,7 @@ func (h *Recorder) apply(ctx context.Context, tx store.Tx, hits []model.Hit) (in
 			return 0, err
 		}
 	}
-	if err := h.prune(ctx, tx); err != nil {
+	if err := h.cleanup(ctx, tx); err != nil {
 		return 0, err
 	}
 	return deleted, tx.DeleteExpiredVisits(ctx, h.opts.Clock.Now(), expiredVisitsLimit)

@@ -150,7 +150,9 @@ func (r *Runner) assemble(conf *config.ConfigVo) error {
 		adm := admin.New(r.repo, r.hits, admin.Options{DefaultRetentionDays: conf.DefaultRetentionDays})
 		deps.Sites, deps.Tokens = adm, adm
 		deps.TokenAuth = auth.NewTokens(r.repo)
-		deps.Stats = stats.New(r.repo, r.hits, nil)
+		st := stats.New(r.repo, r.hits, nil)
+		st.DetailRetentionDays = conf.DetailRetentionDays
+		deps.Stats = st
 		deps.Storage = handlers.NewStorage(r.repo.Status, r.hits.Status, int64(conf.StoreMaxSizeMB)<<20)
 	}
 	if r.repo != nil {

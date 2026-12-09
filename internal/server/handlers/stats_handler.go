@@ -64,7 +64,7 @@ func (h *Stats) GetSiteInfo(c *echo.Context) error {
 	}
 	return c.JSON(http.StatusOK, map[string]any{
 		"site_id": info.Site.SiteID, "name": info.Site.Name, "domain": info.Site.Domain,
-		"timezone": info.Site.Timezone, "has_data": info.HasData,
+		"timezone": info.Site.Timezone, "has_data": info.HasData, "detail_retention_days": info.DetailDays,
 	})
 }
 
@@ -88,9 +88,11 @@ func (h *Stats) GetSummary(c *echo.Context) error {
 	for _, p := range s.Series {
 		series = append(series, pointJSON{Time: p.Time.Format(layout), Views: p.Views, Visits: p.Visits})
 	}
-	return c.JSON(http.StatusOK, map[string]any{
-		"from": s.From, "to": s.To, "total": toCount(s.Total), "unit": unit, "series": series,
-	})
+	out := map[string]any{"from": s.From, "to": s.To, "total": toCount(s.Total), "unit": unit, "series": series}
+	if s.DetailFrom != "" {
+		out["detail_from"] = s.DetailFrom
+	}
+	return c.JSON(http.StatusOK, out)
 }
 
 type pathJSON struct {
@@ -142,5 +144,9 @@ func (h *Stats) ListDimension(c *echo.Context) error {
 	for _, it := range r.Items {
 		items = append(items, valueJSON{Value: it.Value, Views: it.Views, Visits: it.Visits})
 	}
-	return c.JSON(http.StatusOK, map[string]any{"total": toCount(r.Total), "items": items, "has_more": r.HasMore})
+	out := map[string]any{"total": toCount(r.Total), "items": items, "has_more": r.HasMore}
+	if r.DetailFrom != "" {
+		out["detail_from"] = r.DetailFrom
+	}
+	return c.JSON(http.StatusOK, out)
 }

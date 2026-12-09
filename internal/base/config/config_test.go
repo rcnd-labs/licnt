@@ -31,7 +31,7 @@ func valid() *ConfigVo {
 		ReplicaShutdownSync: time.Second, LeaseTTL: time.Second, HitFlushInterval: time.Second, HitFlushTimeout: time.Second,
 		HitFlushMaxHits: 10, HitBufferMaxHits: 100, CollectMaxBodyBytes: 100,
 		SessionTTL: time.Hour, SaltRotation: time.Hour, ScriptMaxAge: time.Hour, MaxPathsPerSite: 10,
-		AdminSessionTTL: time.Hour, CounterCacheMaxAge: time.Minute, DefaultRetentionDays: 730, StoreMaxSizeMB: 150,
+		AdminSessionTTL: time.Hour, CounterCacheMaxAge: time.Minute, DefaultRetentionDays: 730, DetailRetentionDays: 90, StoreMaxSizeMB: 150,
 	}
 }
 

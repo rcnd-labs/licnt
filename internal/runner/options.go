@@ -44,6 +44,7 @@ func Options() []apps.AppOption {
 		apps.WithCustEnv(config.KeyAdminSessionTTL, "ADMIN_SESSION_TTL", "admin session lifetime (duration)"),
 		apps.WithCustEnv(config.KeyCounterCacheMaxAge, "COUNTER_CACHE_MAX_AGE", "counter api cache max age (duration)"),
 		apps.WithCustEnv(config.KeyStatsRetentionDays, "STATS_DEFAULT_RETENTION_DAYS", "default retention days of a new site"),
+		apps.WithCustEnv(config.KeyStatsDetailDays, "STATS_DETAIL_RETENTION_DAYS", "days to keep hourly and per-page dimension stats"),
 		apps.WithLoggerInitializer(loggerInitializer()),
 	}
 }

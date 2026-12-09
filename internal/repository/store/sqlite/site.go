@@ -26,6 +26,8 @@ type siteRow struct {
 	ExcludeLocalhost int    `db:"exclude_localhost"`
 	ExcludedIPs      string `db:"excluded_ips"`
 	CreatedAt        int64  `db:"created_at"`
+	CleanedDay       string `db:"cleaned_day"`
+	DetailFrom       string `db:"detail_from"`
 }
 
 const siteColumns = `site_id, site_code, name, domain, timezone, retention_days, counter_enabled,
@@ -33,7 +35,7 @@ const siteColumns = `site_id, site_code, name, domain, timezone, retention_days,
 
 // 컴파일할 때 이어 붙는 상수이다. 실행 중에 문자열을 더하지 않는다.
 const (
-	selectSite = `SELECT ` + siteColumns + ` FROM site`
+	selectSite = `SELECT ` + siteColumns + `, cleaned_day, detail_from FROM site`
 	upsertSite = `INSERT INTO site (` + siteColumns + `)
 		VALUES (:site_id, :site_code, :name, :domain, :timezone, :retention_days, :counter_enabled,
 		        :restrict_domain, :exclude_localhost, :excluded_ips, :created_at)
@@ -60,6 +62,7 @@ func (r siteRow) site() (model.Site, error) {
 		SiteID: r.SiteID, SiteCode: r.SiteCode, Name: r.Name, Domain: r.Domain, Timezone: r.Timezone,
 		RetentionDays: r.RetentionDays, CounterEnabled: r.CounterEnabled != 0, RestrictDomain: r.RestrictDomain != 0,
 		ExcludeLocalhost: r.ExcludeLocalhost != 0, ExcludedIPs: ips, CreatedAt: time.Unix(r.CreatedAt, 0).UTC(),
+		CleanedDay: r.CleanedDay, DetailFrom: r.DetailFrom,
 	}, nil
 }
 
@@ -126,6 +129,13 @@ func (q *queries) UpsertSite(ctx context.Context, s model.Site) error {
 			RetentionDays: s.RetentionDays, CounterEnabled: b2i(s.CounterEnabled), RestrictDomain: b2i(s.RestrictDomain),
 			ExcludeLocalhost: b2i(s.ExcludeLocalhost), ExcludedIPs: string(b), CreatedAt: s.CreatedAt.Unix(),
 		})
+	return err
+}
+
+// UpdateCleanup 은 사이트의 정리 진행을 기록한다.
+func (q *queries) UpdateCleanup(ctx context.Context, siteID, cleanedDay, detailFrom string) error {
+	_, err := dbs.Exec(ctx, q.db, `UPDATE site SET cleaned_day = :cleaned, detail_from = :detail WHERE site_id = :site`,
+		dbs.P{"site": siteID, "cleaned": cleanedDay, "detail": detailFrom})
 	return err
 }
 

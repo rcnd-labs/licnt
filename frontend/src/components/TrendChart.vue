@@ -5,7 +5,7 @@ import type { Summary } from '../api'
 import { num, ticks, timeLabel } from '../lib/format'
 import { SERIES } from '../plugins/vuetify'
 
-const props = defineProps<{ summary: Summary }>()
+const props = defineProps<{ summary: Summary; note?: string }>()
 
 const H = 280
 const LEFT = 56
@@ -53,6 +53,7 @@ const tipLeft = computed(() => Math.min(Math.max((active.value === undefined ? 0
       <v-card-title class="text-title-medium">
         추이 <span class="text-body-small text-medium-emphasis ml-1">{{ summary.unit === 'hour' ? '시간' : '일' }} 단위</span>
       </v-card-title>
+      <v-card-subtitle v-if="note" class="text-wrap">{{ note }}</v-card-subtitle>
       <template #append>
         <span class="d-inline-flex align-center ga-3 text-body-small mr-3">
           <span><span class="dot" :style="{ background: SERIES.views }" />페이지뷰</span>

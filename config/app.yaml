@@ -33,6 +33,7 @@ counter:
   cache_max_age: 60s # GetCounter 응답의 캐시 허용 시간
 stats:
   default_retention_days: 730 # 사이트를 만들 때의 집계 보관 일수
+  detail_retention_days: 90 # 시간 단위 집계와 페이지별 항목 집계를 남기는 일수
 admin:
   # password_hash, session_key 는 비밀값이라 환경변수로만 준다 (ADMIN_PASSWORD_HASH, ADMIN_SESSION_KEY)
   session_ttl: 720h # 30일

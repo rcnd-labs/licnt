@@ -22,6 +22,7 @@ const (
 	DefaultSessionTTL    = 8 * time.Hour
 	DefaultSaltRotation  = 8 * time.Hour
 	DefaultMaxPaths      = 10000
+	DefaultDetailDays    = 90
 )
 
 // 로그 속성 이름.
@@ -48,7 +49,9 @@ type Options struct {
 	SessionTTL      time.Duration
 	SaltRotation    time.Duration
 	MaxPathsPerSite int // 사이트의 경로 수 상한. 넘는 새 경로는 사이트 전체에만 반영한다
-	Clock           clocks.Clock
+	// DetailRetentionDays 는 시간 단위 집계와 페이지별 항목 집계를 남기는 일수이다.
+	DetailRetentionDays int
+	Clock               clocks.Clock
 }
 
 func (o *Options) fill() {
@@ -72,6 +75,9 @@ func (o *Options) fill() {
 	}
 	if o.MaxPathsPerSite <= 0 {
 		o.MaxPathsPerSite = DefaultMaxPaths
+	}
+	if o.DetailRetentionDays <= 0 {
+		o.DetailRetentionDays = DefaultDetailDays
 	}
 	if o.Clock == nil {
 		o.Clock = clocks.SystemClock()

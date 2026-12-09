@@ -20,6 +20,8 @@ type SiteWriter interface {
 	UpsertSite(ctx context.Context, s model.Site) error
 	// DeleteSite 는 사이트와 그 사이트의 집계, 누적 카운터, 방문자 해시, API 토큰을 지운다.
 	DeleteSite(ctx context.Context, siteID string) error
+	// UpdateCleanup 은 정리 진행(model.Site 의 CleanedDay, DetailFrom)을 기록한다.
+	UpdateCleanup(ctx context.Context, siteID, cleanedDay, detailFrom string) error
 }
 
 // TokenReader 는 API 토큰을 읽는다.
@@ -49,6 +51,8 @@ type StatsReader interface {
 	ExistsPath(ctx context.Context, siteID, path string, event bool) (bool, error)
 	// CountPaths 는 사이트의 서로 다른 경로(이벤트이면 이름) 수이다. 사이트 전체 행은 빼고 센다.
 	CountPaths(ctx context.Context, siteID string, event bool) (int, error)
+	// GetFirstHour 는 from 부터의 가장 이른 시간 집계의 시각이다.
+	GetFirstHour(ctx context.Context, siteID string, from time.Time) (hour time.Time, found bool, err error)
 }
 
 // StatsWriter 는 집계를 쓴다.
@@ -57,6 +61,10 @@ type StatsWriter interface {
 	// DeleteStatsBefore 는 사이트의 before 앞 시간 집계와 beforeDay(YYYY-MM-DD) 앞 항목 집계를
 	// limit 행까지 지우고 지운 수를 돌려준다. 누적 카운터는 지우지 않는다.
 	DeleteStatsBefore(ctx context.Context, siteID string, before time.Time, beforeDay string, limit int) (int, error)
+	// CompactStats 는 [from, to) 의 시간 집계를 경로별로 at 한 행에 합치고 지운 행 수를 돌려준다.
+	CompactStats(ctx context.Context, siteID string, from, to, at time.Time) (int, error)
+	// DeletePathDimsBefore 는 beforeDay 앞의 페이지별 항목 집계를 limit 행까지 지운다.
+	DeletePathDimsBefore(ctx context.Context, siteID, beforeDay string, limit int) (int, error)
 }
 
 // SessionReader 는 방문 판정 값을 읽는다.

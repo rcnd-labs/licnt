@@ -10,7 +10,7 @@ export interface SiteDetail {
   counter_enabled: boolean; install_snippet: string; retention_days: number
   restrict_domain: boolean; exclude_localhost: boolean; excluded_ips: string[]
 }
-export interface SiteInfo { site_id: string; name: string; domain: string; timezone: string; has_data: boolean }
+export interface SiteInfo { site_id: string; name: string; domain: string; timezone: string; has_data: boolean; detail_retention_days: number }
 export interface SiteInput {
   name?: string; domain?: string; timezone?: string; retention_days?: number; counter_enabled?: boolean
   restrict_domain?: boolean; exclude_localhost?: boolean; excluded_ips?: string[]
@@ -18,6 +18,7 @@ export interface SiteInput {
 export interface Summary {
   from: string; to: string; total: Count; unit: 'hour' | 'day'
   series: ({ time: string } & Count)[]
+  detail_from?: string // 기간에 합친 날짜가 있으면, 이 날짜 앞은 일 단위로만 남아 있다
 }
 export interface PathRank { items: ({ path: string } & Count)[]; has_more: boolean }
 export interface ValueRank { total: Count; items: ({ value: string } & Count)[]; has_more: boolean }

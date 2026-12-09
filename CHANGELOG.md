@@ -14,3 +14,4 @@
 - 설정 화면의 보관 기간(줄이면 확인)과 사이트 삭제(이름 입력)
 - 휴대 기기의 머리줄 메뉴와 통계 화면의 `⋯` 메뉴
 - M10 배포·복구 : `licnt-tool restore`(지정 시점 복원), `licnt-tool publish`(새 복제본 위치에 올리기), `deploy/rollback.sh`, 설치·운영 문서 `deploy/README.md`. `deploy.sh` 는 배포 뒤 트래픽을 최신 리비전으로 되돌림
+- M11 상세 보관 기간 `STATS_DETAIL_RETENTION_DAYS`(기본 90) : 지난 시간 집계는 일 단위로 합치고 페이지별 항목 집계는 삭제 (**되돌릴 수 없음**). 집계 정리는 사이트마다 하루 한 번. DB 마이그레이션 4 (`site` 의 `cleaned_day`·`detail_from` 추가, 색인 `dim_stat_site_day` 제거) — 배포 뒤에는 이전 버전으로 롤백할 수 없음. 성능 확인 도구 `cmd/licnt-load`

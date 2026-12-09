@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"math/rand/v2"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/gtcheols/rcnd-common/clocks"
@@ -40,14 +41,19 @@ var (
 )
 
 // fileRepo 는 복제 없이 DB 파일에 바로 읽고 쓴다.
-type fileRepo struct{ st *sqlite.Store }
+type fileRepo struct {
+	st    *sqlite.Store
+	times *[]time.Duration // 쓰기(플러시)의 소요 시간
+}
 
 func (r fileRepo) Read(ctx context.Context, fn func(context.Context, store.Reader) error) error {
 	return fn(ctx, r.st.Reader())
 }
 
 func (r fileRepo) Write(ctx context.Context, fn func(context.Context, store.Tx) error) error {
+	began := time.Now()
 	_, err := r.st.RunTx(ctx, fn)
+	*r.times = append(*r.times, time.Since(began))
 	return err
 }
 
@@ -59,6 +65,7 @@ func seed(ctx context.Context, args []string, out io.Writer) (err error) {
 	monthly := f.Int("pv", 100_000, "모든 사이트를 합한 월 페이지뷰")
 	months := f.Int("months", 24, "개월 수 (한 달은 365/12 일)")
 	paths := f.Int("paths", 300, "사이트마다의 경로 수")
+	detail := f.Int("detail-days", hit.DefaultDetailDays, "상세 보관 일수")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -76,7 +83,8 @@ func seed(ctx context.Context, args []string, out io.Writer) (err error) {
 
 	span := time.Duration(*months) * 365 * 24 * time.Hour / 12
 	start := time.Now().Add(-span)
-	repo := fileRepo{st}
+	var times []time.Duration
+	repo := fileRepo{st, &times}
 	list := make([]model.Site, *sites)
 	for i := range list {
 		list[i] = model.Site{
@@ -101,7 +109,7 @@ func seed(ctx context.Context, args []string, out io.Writer) (err error) {
 	}
 
 	clk := clocks.NewFakeClock(start)
-	rec := hit.New(repo, hit.Options{Clock: clk, FlushInterval: 1000 * time.Hour, FlushMaxHits: seedFlush})
+	rec := hit.New(repo, hit.Options{Clock: clk, FlushInterval: 1000 * time.Hour, FlushMaxHits: seedFlush, DetailRetentionDays: *detail})
 	total := *monthly * *months
 	step := span / time.Duration(total)
 	r := rand.New(rand.NewPCG(1, 2)) // 같은 인자면 같은 분포
@@ -135,6 +143,9 @@ func seed(ctx context.Context, args []string, out io.Writer) (err error) {
 	if err := rec.Close(ctx); err != nil {
 		return err
 	}
+	slices.Sort(times)
+	fmt.Fprintf(out, "플러시 %d회 p50 %s, p95 %s, p99 %s, 최대 %s\n", len(times),
+		times[len(times)/2], times[len(times)*95/100], times[len(times)*99/100], times[len(times)-1])
 	fmt.Fprintf(out, "페이지뷰 %d, 사이트 %d, %d개월, %s. 조회 대상 site-id=%s site-code=%s LICNT_TOKEN=%s\n",
 		total, *sites, *months, time.Since(began).Round(time.Second), list[0].SiteID, list[0].SiteCode, token)
 	return nil
