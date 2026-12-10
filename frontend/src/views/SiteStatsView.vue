@@ -67,6 +67,13 @@ const change = (next: Selection) => router.push({ query: toQuery(next) })
 const pickPath = (path: string) => change({ ...selection.value!, path })
 const notFound = computed(() => info.error.value instanceof ApiError && info.error.value.code === 'SITE_NOT_FOUND')
 const empty = computed(() => summary.data.value?.total.views === 0)
+
+// 상세 보관 기간 앞의 날짜가 들어간 기간은 없는 정보를 알린다.
+const detailFrom = computed(() => summary.data.value?.detail_from)
+const shortRange = computed(() => !!range.value && Date.parse(range.value.to) - Date.parse(range.value.from) <= 86_400_000)
+const trendNote = computed(() => (detailFrom.value && shortRange.value ? `${detailFrom.value} 이전은 일 단위로만 남아 있습니다` : ''))
+const pathNote = computed(() => (selection.value?.path && detailFrom.value ? `페이지별 항목 순위는 ${detailFrom.value}부터의 기록입니다` : ''))
+const noPathRanks = computed(() => !!pathNote.value && range.value!.to < detailFrom.value!)
 </script>
 
 <template>
@@ -141,12 +148,13 @@ const empty = computed(() => summary.data.value?.total.views === 0)
           </v-col>
         </v-row>
         <StateBlock v-if="empty" title="이 기간의 기록이 없습니다" :icon="mdiChartBar" />
-        <TrendChart v-else :summary="summary.data.value" />
+        <TrendChart v-else :summary="summary.data.value" :note="trendNote" />
       </template>
 
       <template v-if="!empty">
         <PathTable v-if="!selection.path" :site-id="siteId" :range="range" @pick="pickPath" />
-        <v-row dense>
+        <v-alert v-if="pathNote" type="info" variant="tonal" density="compact" class="mb-3">{{ pathNote }}</v-alert>
+        <v-row v-if="!noPathRanks" dense>
           <v-col v-for="d in DIMENSIONS" :key="d.kind" cols="12" sm="6" md="4">
             <RankTable :site-id="siteId" :kind="d.kind" :title="d.title" :range="range" />
           </v-col>

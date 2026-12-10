@@ -98,6 +98,7 @@ func TestApplyAccumulates(t *testing.T) {
 			Totals: map[model.TotalKey]model.Count{{SiteID: "s1", Path: "/a"}: {Views: n}, {SiteID: "s1"}: {Views: n}},
 		}
 	}
+	inTx(t, s, func(ctx context.Context, tx store.Tx) error { return tx.UpsertSite(ctx, testSite()) })
 	for _, n := range []int64{3, 4} {
 		if !inTx(t, s, func(ctx context.Context, tx store.Tx) error { return tx.ApplyDelta(ctx, d(n)) }) {
 			t.Fatal("ApplyDelta 가 changed=false")

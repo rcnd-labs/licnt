@@ -237,10 +237,19 @@ func (s *Service) Update(ctx context.Context, siteID string, in SiteInput) (mode
 		if site, err = tx.GetSite(ctx, siteID); err != nil {
 			return err
 		}
+		retention := site.RetentionDays
 		if err := in.apply(&site); err != nil {
 			return err
 		}
-		return tx.UpsertSite(ctx, site)
+		if err := tx.UpsertSite(ctx, site); err != nil {
+			return err
+		}
+		if site.RetentionDays == retention {
+			return nil
+		}
+		// 바꾼 보관 기간이 다음 플러시에서 적용되게 한다.
+		site.CleanedDay = ""
+		return tx.UpdateCleanup(ctx, siteID, "", site.DetailFrom)
 	})
 	if err != nil {
 		return model.Site{}, err

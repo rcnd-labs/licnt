@@ -15,6 +15,10 @@ type Site struct {
 	ExcludeLocalhost bool
 	ExcludedIPs      []string
 	CreatedAt        time.Time
+
+	// 아래 두 값은 정리가 기록한다. UpsertSite 는 바꾸지 않는다. (YYYY-MM-DD, 없으면 빈 값)
+	CleanedDay string // 정리를 마친 날
+	DetailFrom string // 이 날짜 앞의 시간 집계는 일 단위로 합쳤고 페이지별 항목 집계는 지웠다
 }
 
 // HitReq 은 수집 요청에서 뽑은 히트이다. 경로와 유입 경로는 아직 정규화하지 않은 값이다.

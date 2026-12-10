@@ -12,7 +12,10 @@ import (
 )
 
 // queries 는 Reader 와 Tx 의 구현이다. 트랜잭션 안에서는 ctx 가 트랜잭션을 싣고 있다.
-type queries struct{ db *dbs.DB }
+type queries struct {
+	db  *dbs.DB
+	dic *dicCache // 쓰기 트랜잭션에서만 있다
+}
 
 type siteRow struct {
 	SiteID           string `db:"site_id"`
@@ -26,6 +29,8 @@ type siteRow struct {
 	ExcludeLocalhost int    `db:"exclude_localhost"`
 	ExcludedIPs      string `db:"excluded_ips"`
 	CreatedAt        int64  `db:"created_at"`
+	CleanedDay       string `db:"cleaned_day"`
+	DetailFrom       string `db:"detail_from"`
 }
 
 const siteColumns = `site_id, site_code, name, domain, timezone, retention_days, counter_enabled,
@@ -33,10 +38,10 @@ const siteColumns = `site_id, site_code, name, domain, timezone, retention_days,
 
 // 컴파일할 때 이어 붙는 상수이다. 실행 중에 문자열을 더하지 않는다.
 const (
-	selectSite = `SELECT ` + siteColumns + ` FROM site`
-	upsertSite = `INSERT INTO site (` + siteColumns + `)
+	selectSite = `SELECT ` + siteColumns + `, cleaned_day, detail_from FROM site`
+	upsertSite = `INSERT INTO site (` + siteColumns + `, site_no)
 		VALUES (:site_id, :site_code, :name, :domain, :timezone, :retention_days, :counter_enabled,
-		        :restrict_domain, :exclude_localhost, :excluded_ips, :created_at)
+		        :restrict_domain, :exclude_localhost, :excluded_ips, :created_at, (SELECT coalesce(max(site_no), 0) + 1 FROM site))
 		ON CONFLICT(site_id) DO UPDATE SET
 		    site_code = excluded.site_code, name = excluded.name, domain = excluded.domain,
 		    timezone = excluded.timezone, retention_days = excluded.retention_days,
@@ -60,6 +65,7 @@ func (r siteRow) site() (model.Site, error) {
 		SiteID: r.SiteID, SiteCode: r.SiteCode, Name: r.Name, Domain: r.Domain, Timezone: r.Timezone,
 		RetentionDays: r.RetentionDays, CounterEnabled: r.CounterEnabled != 0, RestrictDomain: r.RestrictDomain != 0,
 		ExcludeLocalhost: r.ExcludeLocalhost != 0, ExcludedIPs: ips, CreatedAt: time.Unix(r.CreatedAt, 0).UTC(),
+		CleanedDay: r.CleanedDay, DetailFrom: r.DetailFrom,
 	}, nil
 }
 
@@ -129,11 +135,19 @@ func (q *queries) UpsertSite(ctx context.Context, s model.Site) error {
 	return err
 }
 
+// UpdateCleanup 은 사이트의 정리 진행을 기록한다.
+func (q *queries) UpdateCleanup(ctx context.Context, siteID, cleanedDay, detailFrom string) error {
+	_, err := dbs.Exec(ctx, q.db, `UPDATE site SET cleaned_day = :cleaned, detail_from = :detail WHERE site_id = :site`,
+		dbs.P{"site": siteID, "cleaned": cleanedDay, "detail": detailFrom})
+	return err
+}
+
 // 사이트에 딸린 데이터를 지우는 문장이다. 사이트 행은 마지막에 지운다.
 var deleteSite = []string{
-	`DELETE FROM page_stat WHERE site_id = :site`,
-	`DELETE FROM dim_stat WHERE site_id = :site`,
-	`DELETE FROM total_counter WHERE site_id = :site`,
+	`DELETE FROM page_stat WHERE site_no = (SELECT site_no FROM site WHERE site_id = :site)`,
+	`DELETE FROM dim_stat WHERE site_no = (SELECT site_no FROM site WHERE site_id = :site)`,
+	`DELETE FROM total_counter WHERE site_no = (SELECT site_no FROM site WHERE site_id = :site)`,
+	`DELETE FROM path_dic WHERE site_no = (SELECT site_no FROM site WHERE site_id = :site)`,
 	`DELETE FROM visitor WHERE site_id = :site`,
 	`DELETE FROM api_token WHERE site_id = :site`,
 	`DELETE FROM site WHERE site_id = :site`,

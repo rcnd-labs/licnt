@@ -39,6 +39,7 @@ describe('format', () => {
   })
   it('항목 값', () => {
     expect(valueLabel('referrer', '')).toBe('(직접 방문)')
+    expect(valueLabel('referrer', '(other)')).toBe('(기타)')
     expect(valueLabel('referrer', 'https://google.com/a')).toBe('google.com/a')
     expect(valueLabel('size', '<600')).toBe('600 미만')
     expect(valueLabel('os', 'Other')).toBe('기타')

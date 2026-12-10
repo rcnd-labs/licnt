@@ -49,6 +49,13 @@ async function load() {
   if (site.data.value) fill(site.data.value)
 }
 if (props.siteId) void load()
+
+const detailDays = ref<number>()
+// 안내 문구에만 쓰므로 실패해도 화면은 그대로 둔다.
+if (props.siteId) void api.info(props.siteId).then((i) => (detailDays.value = i.detail_retention_days), () => {})
+const retentionHint = computed(() =>
+  '시간·일 단위 통계를 이 기간 동안 보관합니다' +
+  (detailDays.value ? `. 시간 단위 추이와 페이지별 항목 순위는 최근 ${detailDays.value}일만 남습니다` : ''))
 const notFound = computed(() => site.error.value instanceof ApiError && site.error.value.code === 'SITE_NOT_FOUND')
 
 const shrinking = ref(false) // 보관 기간 축소를 확인하는 중
@@ -156,7 +163,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
         <v-text-field v-model="form.name" label="이름" maxlength="100" variant="outlined" />
         <v-text-field v-model="form.domain" label="도메인" placeholder="blog.example.com" hint="https:// 와 경로를 빼고 입력합니다" persistent-hint variant="outlined" />
         <v-autocomplete v-model="form.timezone" :items="timezones" label="시간대" variant="outlined" />
-        <v-text-field v-model="form.retention_days" type="number" min="1" max="3650" label="보관 기간(일)" variant="outlined" :error-messages="validDays ? [] : ['1~3650 의 정수를 입력하세요']" hint="시간·일 단위 통계를 이 기간 동안 보관합니다" persistent-hint />
+        <v-text-field v-model="form.retention_days" type="number" min="1" max="3650" label="보관 기간(일)" variant="outlined" :error-messages="validDays ? [] : ['1~3650 의 정수를 입력하세요']" :hint="retentionHint" persistent-hint />
       </v-card-text>
     </v-card>
 

@@ -33,6 +33,7 @@ const (
 	KeyCollectSaltRotation = "collect.salt_rotation"
 	KeyCollectRateLimit    = "collect.rate_limit_per_minute"
 	KeyCollectMaxPaths     = "collect.max_paths_per_site"
+	KeyCollectMaxValues    = "collect.max_values_per_day"
 	KeyServerScriptMaxAge  = "server.script_max_age"
 	KeyServerBaseURL       = "server.base_url"
 	KeyAdminPasswordHash   = "admin.password_hash"
@@ -40,6 +41,7 @@ const (
 	KeyAdminSessionTTL     = "admin.session_ttl"
 	KeyCounterCacheMaxAge  = "counter.cache_max_age"
 	KeyStatsRetentionDays  = "stats.default_retention_days"
+	KeyStatsDetailDays     = "stats.detail_retention_days"
 )
 
 // 기본값.
@@ -61,10 +63,12 @@ const (
 	DefaultSaltRotation    = 8 * time.Hour
 	DefaultRateLimit       = 120
 	DefaultMaxPaths        = 10000
+	DefaultMaxValues       = 500
 	DefaultScriptMaxAge    = time.Hour
 	DefaultAdminSessionTTL = 720 * time.Hour
 	DefaultCounterMaxAge   = time.Minute
 	DefaultRetentionDays   = 730
+	DefaultDetailDays      = 90
 	DefaultStoreMaxSizeMB  = 150
 )
 
@@ -99,6 +103,7 @@ type ConfigVo struct {
 	SaltRotation       time.Duration // 솔트 교체 주기. SessionTTL 보다 짧을 수 없다
 	RateLimitPerMinute int           // IP 별 수집 요청 상한. 0 은 제한 없음 (prod 는 불가)
 	MaxPathsPerSite    int
+	MaxValuesPerDay    int // 사이트의 한 날짜·종류별 서로 다른 항목 값의 상한
 	ScriptMaxAge       time.Duration
 
 	// BaseURL 은 서비스 주소(https://host)이다. 설치 코드와 출처 확인에 쓴다. 비우면 요청의 주소를 쓴다.
@@ -109,6 +114,7 @@ type ConfigVo struct {
 	AdminSessionTTL      time.Duration
 	CounterCacheMaxAge   time.Duration
 	DefaultRetentionDays int // 사이트를 만들 때의 집계 보관 일수
+	DetailRetentionDays  int // 시간 단위 집계와 페이지별 항목 집계를 남기는 일수
 }
 
 // Load 는 로딩된 설정에서 ConfigVo 를 만들고 검증한다.
@@ -127,11 +133,13 @@ func Load(base *apps.BaseAppConf) (*ConfigVo, error) {
 
 		RateLimitPerMinute: apps.GetConfInt(KeyCollectRateLimit, DefaultRateLimit),
 		MaxPathsPerSite:    apps.GetConfInt(KeyCollectMaxPaths, DefaultMaxPaths),
+		MaxValuesPerDay:    apps.GetConfInt(KeyCollectMaxValues, DefaultMaxValues),
 
 		BaseURL:              apps.GetConfStr(KeyServerBaseURL, ""),
 		AdminPasswordHash:    model.Private(apps.GetConfStr(KeyAdminPasswordHash, "")),
 		AdminSessionKey:      model.Private(apps.GetConfStr(KeyAdminSessionKey, "")),
 		DefaultRetentionDays: apps.GetConfInt(KeyStatsRetentionDays, DefaultRetentionDays),
+		DetailRetentionDays:  apps.GetConfInt(KeyStatsDetailDays, DefaultDetailDays),
 	}
 	for _, d := range []struct {
 		dst      *time.Duration
@@ -226,7 +234,9 @@ func (c *ConfigVo) validate() error {
 		{KeyHitBufferMaxHits, int64(c.HitBufferMaxHits)},
 		{KeyCollectMaxBodyBytes, c.CollectMaxBodyBytes},
 		{KeyCollectMaxPaths, int64(c.MaxPathsPerSite)},
+		{KeyCollectMaxValues, int64(c.MaxValuesPerDay)},
 		{KeyStatsRetentionDays, int64(c.DefaultRetentionDays)},
+		{KeyStatsDetailDays, int64(c.DetailRetentionDays)},
 	} {
 		if p.n < 1 {
 			return fmt.Errorf("config: %s must be at least 1, got %d", p.key, p.n)

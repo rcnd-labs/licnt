@@ -31,6 +31,7 @@ const SIZES: Record<string, string> = {
 
 /** 항목 값의 표시 글자. */
 export function valueLabel(kind: string, value: string): string {
+  if (value === '(other)') return '(기타)'
   if (!value) return kind === 'referrer' ? '(직접 방문)' : '(알 수 없음)'
   if (value === 'Other') return '기타'
   if (kind === 'size') return SIZES[value] ?? value

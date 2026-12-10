@@ -32,6 +32,9 @@ type Viewer interface {
 
 // Service 는 통계 조회이다.
 type Service struct {
+	// DetailRetentionDays 는 사이트 정보에 알려 줄 상세 보관 일수이다. 0 은 기본값이다.
+	DetailRetentionDays int
+
 	repo   Repo
 	viewer Viewer
 	clock  clocks.Clock
@@ -60,8 +63,9 @@ type Page struct {
 
 // Info 는 사이트의 기본 정보이다.
 type Info struct {
-	Site    model.Site
-	HasData bool
+	Site       model.Site
+	HasData    bool
+	DetailDays int
 }
 
 // Point 는 추이의 한 구간이다. Time 은 사이트 시간대의 구간 시작이다.
@@ -76,6 +80,8 @@ type Summary struct {
 	Hourly   bool // 참이면 Series 는 시간 단위, 거짓이면 일 단위
 	Total    model.Count
 	Series   []Point
+	// DetailFrom 은 기간에 합친 날짜가 있을 때만 채운다. 이 날짜 앞은 일 단위로만 남아 있다.
+	DetailFrom string
 }
 
 // Ranking 은 순위의 한 쪽이다. Total 은 자르기 전 전체의 합이다.
@@ -83,6 +89,8 @@ type Ranking[T any] struct {
 	Total   model.Count
 	Items   []T
 	HasMore bool
+	// DetailFrom 은 경로 필터의 항목 순위가 이 날짜부터의 합계일 때만 채운다.
+	DetailFrom string
 }
 
 // Counter 는 카운터 조회의 결과이다.
@@ -156,7 +164,7 @@ func (s *Service) Info(ctx context.Context, siteID string) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	info := Info{Site: site}
+	info := Info{Site: site, DetailDays: cmp.Or(s.DetailRetentionDays, hit.DefaultDetailDays)}
 	err = s.viewer.View(ctx, siteID, func(ctx context.Context, rd store.Reader, pending model.Delta) error {
 		total, err := rd.GetTotal(ctx, siteID, "")
 		info.HasData = total.Views > 0 || pending.Totals[model.TotalKey{SiteID: siteID}].Views > 0
@@ -183,6 +191,9 @@ func (s *Service) Summary(ctx context.Context, q Query) (Summary, error) {
 	out := Summary{
 		From: p.first.Format(time.DateOnly), To: p.last.Format(time.DateOnly),
 		Hourly: p.hourly(), Total: sum(byHour),
+	}
+	if out.From < site.DetailFrom {
+		out.Hourly, out.DetailFrom = false, site.DetailFrom
 	}
 	loc := location(site)
 	from, to := p.bounds()
@@ -314,7 +325,11 @@ func (s *Service) Dimension(ctx context.Context, q Query, kind model.Kind, pg Pa
 	if err != nil {
 		return none, err
 	}
-	return rank(byValue, pg, func(k string, c model.Count) model.ValueRow { return model.ValueRow{Value: k, Count: c} }), nil
+	out := rank(byValue, pg, func(k string, c model.Count) model.ValueRow { return model.ValueRow{Value: k, Count: c} })
+	if path != "" && dq.FromDay < site.DetailFrom {
+		out.DetailFrom = site.DetailFrom
+	}
+	return out, nil
 }
 
 // counter 는 사이트(경로)의 오늘과 누적 값이다.

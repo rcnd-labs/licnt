@@ -4,39 +4,107 @@ import (
 	"context"
 	"time"
 
+	"github.com/gtcheols/rcnd-licnt/internal/base/model"
 	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
 )
 
-// 플러시 한 번에 지우는 보관 기간 지난 집계 행의 상한. (남은 것은 다음 플러시에서 지운다)
-const expiredStatsLimit = 5000
+// 플러시 한 번에 정리하는 행의 상한. (남은 것은 다음 플러시에서 한다. 하루치 합치기는 나누지 않아 넘을 수 있다)
+const cleanupLimit = 5000
 
-// prune 은 사이트마다 보관 기간이 지난 집계를 지운다.
-// 사이트 시간대로 오늘에서 보관 일수를 뺀 날부터 남긴다. 누적 카운터는 남는다.
-func (h *Recorder) prune(ctx context.Context, tx store.Tx) error {
+// cleanup 은 사이트마다 하루 한 번 집계를 정리한다. "하루"는 사이트 시간대의 날짜이다.
+// 보관 기간이 지난 집계를 지우고, 상세 보관 기간이 지난 시간 집계는 합치고 페이지별 항목 집계는 지운다.
+func (h *Recorder) cleanup(ctx context.Context, tx store.Tx) error {
 	sites, err := tx.SelectSites(ctx)
 	if err != nil {
 		return err
 	}
 	now := h.opts.Clock.Now()
-	budget := expiredStatsLimit
+	budget := cleanupLimit
 	for _, s := range sites {
 		if budget <= 0 {
 			break
-		}
-		if s.RetentionDays <= 0 {
-			continue
 		}
 		loc, err := time.LoadLocation(s.Timezone)
 		if err != nil {
 			loc = time.UTC
 		}
 		y, m, d := now.In(loc).Date()
-		first := time.Date(y, m, d-s.RetentionDays, 0, 0, 0, 0, loc)
-		n, err := tx.DeleteStatsBefore(ctx, s.SiteID, first, first.Format(time.DateOnly), budget)
+		today := time.Date(y, m, d, 0, 0, 0, 0, loc)
+		if s.CleanedDay == today.Format(time.DateOnly) {
+			continue
+		}
+		if err := h.cleanupSite(ctx, tx, s, today, &budget); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// cleanupSite 는 사이트 하나를 budget 안에서 정리하고 진행을 기록한다. 다 마쳤을 때만 오늘을 기록한다.
+func (h *Recorder) cleanupSite(ctx context.Context, tx store.Tx, s model.Site, today time.Time, budget *int) error {
+	if s.RetentionDays > 0 {
+		first := today.AddDate(0, 0, -s.RetentionDays)
+		n, err := tx.DeleteStatsBefore(ctx, s.SiteID, first, first.Format(time.DateOnly), *budget)
 		if err != nil {
 			return err
 		}
-		budget -= n
+		if *budget -= n; *budget <= 0 {
+			return nil
+		}
 	}
-	return nil
+
+	detailFrom, done, err := h.compact(ctx, tx, s, today.AddDate(0, 0, -h.opts.DetailRetentionDays), budget)
+	if err != nil {
+		return err
+	}
+	cleaned := s.CleanedDay
+	if done {
+		cleaned = today.Format(time.DateOnly)
+	}
+	return tx.UpdateCleanup(ctx, s.SiteID, cleaned, detailFrom)
+}
+
+// compact 는 cutoff(사이트 시간대의 0시) 앞의 상세 집계를 줄인다. 새 DetailFrom 과, 남은 일이 없는지를 돌려준다.
+func (h *Recorder) compact(ctx context.Context, tx store.Tx, s model.Site, cutoff time.Time, budget *int) (string, bool, error) {
+	loc := cutoff.Location()
+	detailFrom := s.DetailFrom
+	var from time.Time
+	if detailFrom != "" {
+		var err error
+		if from, err = time.ParseInLocation(time.DateOnly, detailFrom, loc); err != nil {
+			return "", false, err
+		}
+	}
+	for {
+		hour, found, err := tx.GetFirstHour(ctx, s.SiteID, from)
+		if err != nil {
+			return "", false, err
+		}
+		if !found || !hour.Before(cutoff) {
+			break
+		}
+		if *budget <= 0 {
+			return detailFrom, false, nil
+		}
+		y, m, d := hour.In(loc).Date()
+		day := time.Date(y, m, d, 0, 0, 0, 0, loc)
+		next := time.Date(y, m, d+1, 0, 0, 0, 0, loc)
+		// 정오(UTC 정시로 내림)에 둔다. 시간대를 조금 바꿔도 날짜가 유지된다.
+		at := time.Date(y, m, d, 12, 0, 0, 0, loc).UTC().Truncate(time.Hour)
+		n, err := tx.CompactStats(ctx, s.SiteID, day, next, at)
+		if err != nil {
+			return "", false, err
+		}
+		*budget -= n
+		from, detailFrom = next, next.Format(time.DateOnly)
+	}
+	if *budget <= 0 {
+		return detailFrom, false, nil
+	}
+	n, err := tx.DeletePathDimsBefore(ctx, s.SiteID, cutoff.Format(time.DateOnly), *budget)
+	if err != nil {
+		return "", false, err
+	}
+	*budget -= n
+	return detailFrom, *budget > 0, nil
 }

@@ -55,14 +55,15 @@ func (s *Store) Reader() store.Reader { return s.q }
 func (s *Store) RunTx(ctx context.Context, fn func(ctx context.Context, tx store.Tx) error) (bool, error) {
 	changed := false
 	err := dbs.RunTx(ctx, s.db, func(ctx context.Context) error {
-		before, err := s.q.totalChanges(ctx)
+		q := &queries{db: s.db, dic: newDicCache()} // 사전 캐시는 트랜잭션마다 새로 둔다
+		before, err := q.totalChanges(ctx)
 		if err != nil {
 			return err
 		}
-		if err := fn(ctx, s.q); err != nil {
+		if err := fn(ctx, q); err != nil {
 			return err
 		}
-		after, err := s.q.totalChanges(ctx)
+		after, err := q.totalChanges(ctx)
 		if err != nil {
 			return err
 		}
