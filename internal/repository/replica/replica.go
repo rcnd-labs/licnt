@@ -50,3 +50,14 @@ type Lease interface {
 	// Release 는 권한을 반납한다. 가지고 있지 않으면 아무것도 하지 않는다.
 	Release(ctx context.Context) error
 }
+
+// Archive 는 월별 보관 파일(<위치>/<YYYY-MM>.db)의 저장소이다. 한 번 올린 파일은 바꾸거나 지우지 않는다.
+type Archive interface {
+	// Put 은 localPath 의 파일을 month 의 보관 파일로 올린다. 이미 있으면 덮어쓰지 않고 created 가 거짓이다.
+	// (과거 시점 복원 뒤의 적은 데이터로 덮어쓰지 않게 함)
+	Put(ctx context.Context, month, localPath string) (created bool, err error)
+	// List 는 보관 파일이 있는 달(YYYY-MM)을 이른 달부터 돌려준다.
+	List(ctx context.Context) ([]string, error)
+	// Get 은 month 의 보관 파일을 out 으로 내려받는다. out 이 이미 있으면 덮어쓰지 않는다.
+	Get(ctx context.Context, month, out string) error
+}

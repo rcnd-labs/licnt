@@ -19,6 +19,7 @@ const (
 	KeyStorePath           = "store.path"
 	KeyStoreMaxSizeMB      = "store.max_size_mb"
 	KeyReplicaURL          = "replica.url"
+	KeyArchiveURL          = "archive.url"
 	KeyReplicaShutdownSync = "replica.shutdown_sync_timeout"
 	KeyReplicaRetention    = "replica.retention"
 	KeyReplicaCompact      = "replica.compact_interval"
@@ -84,7 +85,9 @@ type ConfigVo struct {
 	// StoreMaxSizeMB 를 넘으면 시스템 상태 화면에서 경고한다. (복원 시간을 지키기 위한 값)
 	StoreMaxSizeMB int
 	// ReplicaURL 은 복제본 위치(gs://bucket/path 또는 파일 경로)이다. 비우면 복제하지 않는다. (로컬 개발)
-	ReplicaURL          string
+	ReplicaURL string
+	// ArchiveURL 은 월별 보관 파일의 위치이다. 비우면 ReplicaURL 뒤에 "-archive" 를 붙인 위치이고, "off" 이면 보관하지 않는다.
+	ArchiveURL          string
 	ReplicaShutdownSync time.Duration
 	// ReplicaRetention, ReplicaCompactInterval, ReplicaSnapshotInterval 은 복제본의 보관 기간과 압축·스냅샷 주기이다.
 	// 0 이면 복제 구현의 기본값을 쓴다. 큰 DB 의 복원 시간과 메모리를 보고 M3 에서 확정한다.
@@ -124,6 +127,7 @@ func Load(base *apps.BaseAppConf) (*ConfigVo, error) {
 		Port:        apps.GetConfInt(KeyServerPort, DefaultPort),
 		StorePath:   apps.GetConfStr(KeyStorePath, filepath.Join(os.TempDir(), "licnt", "licnt.db")),
 		ReplicaURL:  apps.GetConfStr(KeyReplicaURL, ""),
+		ArchiveURL:  apps.GetConfStr(KeyArchiveURL, ""),
 
 		StoreMaxSizeMB: apps.GetConfInt(KeyStoreMaxSizeMB, DefaultStoreMaxSizeMB),
 

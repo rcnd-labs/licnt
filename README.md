@@ -66,6 +66,7 @@ curl -b .cookie http://localhost:8080/v1/sites/<site_id>/summary
 | 항목 값(유입 경로 등)의 날짜·종류별 가짓수 상한 | 환경변수 `COLLECT_MAX_VALUES_PER_DAY` | `500` |
 | 로컬 DB 파일 | 환경변수 `STORE_PATH` | 임시 디렉터리의 `licnt/licnt.db` |
 | 복제본 위치 | 환경변수 `REPLICA_URL` (`gs://버킷/경로` 또는 파일 경로) | 없음 (복제하지 않음, `stage=prod` 에서는 필수) |
+| 월별 보관 파일 위치 | 환경변수 `ARCHIVE_URL` (`gs://버킷/경로`, `file://디렉터리`, `off`) | `REPLICA_URL` 뒤에 `-archive` (복제하지 않으면 보관하지 않음) |
 | 서비스 주소 | 환경변수 `SERVER_BASE_URL` (설치 코드, 출처 확인) | 요청의 주소 |
 | 관리자 비밀값 | 환경변수 `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_KEY` (32바이트 이상) | 없음 (로그인 불가, `stage=prod` 에서는 필수) |
 | 종료 마감 | 환경변수 `APP_SHUTDOWN_TIMEOUT` | `8s` |

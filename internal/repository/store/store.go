@@ -57,6 +57,12 @@ type StatsReader interface {
 	CountValues(ctx context.Context, siteID string, kind model.Kind, day string) (int, error)
 	// GetFirstHour 는 from 부터의 가장 이른 시간 집계의 시각이다.
 	GetFirstHour(ctx context.Context, siteID string, from time.Time) (hour time.Time, found bool, err error)
+	// ExportMonth 는 month(YYYY-MM)의 상세 집계를 새 DB 파일 path 에 담고 담은 행 수를 돌려준다.
+	// 달은 사이트 시간대의 날짜로 나눈다. 담을 행이 없으면 파일을 만들지 않고 0 이다. 서비스 DB 는 바꾸지 않는다.
+	// 다른 DB 파일에 쓰므로 트랜잭션 밖에서 부른다.
+	ExportMonth(ctx context.Context, month, path string) (int, error)
+	// SelectArchives 는 보관을 마친 달(YYYY-MM)을 이른 달부터 읽는다.
+	SelectArchives(ctx context.Context) ([]string, error)
 }
 
 // StatsWriter 는 집계를 쓴다.
@@ -69,6 +75,8 @@ type StatsWriter interface {
 	CompactStats(ctx context.Context, siteID string, from, to, at time.Time) (int, error)
 	// DeletePathDimsBefore 는 beforeDay 앞의 페이지별 항목 집계를 limit 행까지 지운다.
 	DeletePathDimsBefore(ctx context.Context, siteID, beforeDay string, limit int) (int, error)
+	// InsertArchive 는 보관을 마친 달을 기록한다. 이미 있으면 바꾸지 않는다.
+	InsertArchive(ctx context.Context, month string, at time.Time) error
 }
 
 // SessionReader 는 방문 판정 값을 읽는다.

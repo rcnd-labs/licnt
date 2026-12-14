@@ -81,6 +81,10 @@ func (r *Runner) assembleData(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("runner: open repository: %w", err)
 	}
+	archive, err := newArchive(r.conf)
+	if err != nil {
+		return err
+	}
 	r.hits = hit.New(r.repo, hit.Options{
 		FlushInterval: r.conf.HitFlushInterval,
 		FlushMaxHits:  r.conf.HitFlushMaxHits,
@@ -91,8 +95,24 @@ func (r *Runner) assembleData(ctx context.Context) error {
 		SaltRotation:    r.conf.SaltRotation,
 		MaxPathsPerSite: r.conf.MaxPathsPerSite,
 		MaxValuesPerDay: r.conf.MaxValuesPerDay,
+		Archive:         archive,
 	})
 	return nil
+}
+
+// newArchive 는 월별 보관 저장소를 고른다. 보관하지 않으면(off, 복제본 없음) nil 이다.
+// nil 인터페이스가 아닌 값을 넘기지 않도록 인터페이스를 직접 돌려준다.
+func newArchive(conf *config.ConfigVo) (hit.Archive, error) {
+	url := litestream.ArchiveURL(conf.ArchiveURL, conf.ReplicaURL)
+	if url == "" {
+		logs.Info("monthly archive is off")
+		return nil, nil
+	}
+	a, err := litestream.NewArchive(url)
+	if err != nil {
+		return nil, fmt.Errorf("runner: archive: %w", err)
+	}
+	return a, nil
 }
 
 // newReplica 는 설정에 맞는 복제 구현과 작성 권한을 고른다. 복제본 URL 이 없으면 복제하지 않는다.
