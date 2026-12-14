@@ -16,6 +16,10 @@ replica:
   retention: 0s
   compact_interval: 0s
   snapshot_interval: 0s
+archive:
+  # 월별 보관 파일의 위치. 비우면 replica.url + "-archive", off 이면 보관하지 않고 정리한다. 복제를 쓰지 않으면 보관하지 않는다
+  url: ""
+
 lease:
   ttl: 30s # 작성 권한 유효 시간. 권한은 쓰는 동안만 가진다. 비정상 종료한 인스턴스의 권한이 풀리는 시간이다
 hit:

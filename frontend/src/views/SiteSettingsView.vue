@@ -213,7 +213,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
 
   <v-dialog v-model="shrinking" max-width="420">
     <v-card title="보관 기간을 줄일까요?">
-      <v-card-text>{{ original.retention_days }}일 → {{ days }}일. {{ days }}일보다 오래된 시간·일 단위 통계가 지워집니다. 누적 카운터는 유지됩니다.</v-card-text>
+      <v-card-text>{{ original.retention_days }}일 → {{ days }}일. {{ days }}일보다 오래된 시간·일 단위 통계가 지워집니다. 누적 카운터는 유지됩니다. 이미 만든 월별 보관 파일은 바뀌지 않습니다.</v-card-text>
       <v-card-actions>
         <v-spacer />
         <v-btn @click="shrinking = false">취소</v-btn>
@@ -225,7 +225,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
   <v-dialog v-model="deleting" max-width="420">
     <v-card title="사이트를 삭제할까요?">
       <v-card-text>
-        <p class="mb-4">"{{ original.name }}"의 시간·일 통계, 항목 통계, 누적 카운터, API 토큰이 지워집니다. 되돌릴 수 없습니다.</p>
+        <p class="mb-4">"{{ original.name }}"의 시간·일 통계, 항목 통계, 누적 카운터, API 토큰이 지워집니다. 되돌릴 수 없습니다. 이미 만든 월별 보관 파일에 담긴 지난 통계는 지워지지 않습니다.</p>
         <v-alert v-if="deleteFailed" type="error" variant="tonal" class="mb-3">{{ deleteFailed }}</v-alert>
         <v-text-field v-model="typed" label="확인을 위해 사이트 이름을 입력하세요" variant="outlined" hide-details autocomplete="off" @keydown.enter.prevent="remove" />
       </v-card-text>

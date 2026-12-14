@@ -26,6 +26,14 @@ func (h *Recorder) Flush(ctx context.Context) error { return h.flush(ctx, false)
 // detach 가 참이면 플러시는 ctx 의 취소를 따르지 않는다. (수집 요청의 방문자가 연결을 끊어도 중단되지 않게 함)
 // 거짓이면 ctx 의 마감 안에 끝낸다. (종료할 때)
 func (h *Recorder) flush(ctx context.Context, detach bool) error {
+	err := h.flushLocked(ctx, detach)
+	if err == nil && detach { // 수집 요청이 시작한 플러시만 보관한다. 종료할 때는 하지 않는다
+		h.archiveNext(context.WithoutCancel(ctx))
+	}
+	return err
+}
+
+func (h *Recorder) flushLocked(ctx context.Context, detach bool) error {
 	h.flushMu.Lock()
 	defer h.flushMu.Unlock()
 

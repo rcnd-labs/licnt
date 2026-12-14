@@ -53,7 +53,11 @@ type Options struct {
 	MaxValuesPerDay int // 사이트의 한 날짜·종류별 서로 다른 항목 값의 상한. 넘는 새 값은 model.ValueOther 로 합산한다
 	// DetailRetentionDays 는 시간 단위 집계와 페이지별 항목 집계를 남기는 일수이다.
 	DetailRetentionDays int
-	Clock               clocks.Clock
+	// Archive 는 월별 보관 파일의 저장소이다. nil 이면 보관하지 않으며 상세 집계를 보관을 기다리지 않고 합친다.
+	Archive Archive
+	// ArchiveTmpDir 은 보관 파일을 만드는 디렉터리이다. 비우면 시스템 임시 디렉터리이다.
+	ArchiveTmpDir string
+	Clock         clocks.Clock
 }
 
 func (o *Options) fill() {
@@ -98,6 +102,9 @@ type Recorder struct {
 	siteMu  sync.RWMutex
 	sites   map[string]model.Site // 사이트 코드로 찾는 캐시
 	siteGen uint64                // 캐시를 비운 횟수
+
+	archiveMu      sync.Mutex // 보관은 한 번에 하나씩 한다. 이미 하고 있으면 건너뛴다
+	archiveRetryAt time.Time  // 이 시각 전에는 보관을 다시 시도하지 않는다 (archiveMu 로 보호)
 
 	flushMu sync.RWMutex // 플러시는 하나씩(Lock), View 는 플러시가 없는 동안 함께(RLock) 실행한다
 

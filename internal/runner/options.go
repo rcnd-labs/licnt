@@ -23,6 +23,7 @@ func Options() []apps.AppOption {
 		apps.WithCustEnv(config.KeyStorePath, "STORE_PATH", "local db file path"),
 		apps.WithCustEnv(config.KeyStoreMaxSizeMB, "STORE_MAX_SIZE_MB", "db size warning threshold (MB)"),
 		apps.WithCustEnv(config.KeyReplicaURL, "REPLICA_URL", "replica location (gs://bucket/path or file path)"),
+		apps.WithCustEnv(config.KeyArchiveURL, "ARCHIVE_URL", "monthly archive location (empty: replica url + -archive, off: no archive)"),
 		apps.WithCustEnv(config.KeyReplicaShutdownSync, "REPLICA_SHUTDOWN_SYNC_TIMEOUT", "final replica sync time at shutdown (duration)"),
 		apps.WithCustEnv(config.KeyReplicaRetention, "REPLICA_RETENTION", "how long past snapshots are kept (duration, 0 = default)"),
 		apps.WithCustEnv(config.KeyReplicaCompact, "REPLICA_COMPACT_INTERVAL", "replica compaction interval (duration, 0 = default)"),

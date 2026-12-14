@@ -20,6 +20,7 @@ func (h *Recorder) cleanup(ctx context.Context, tx store.Tx) error {
 	}
 	now := h.opts.Clock.Now()
 	budget := cleanupLimit
+	var gate *string // 보관을 기다리는 가장 이른 달. 정리할 사이트가 있을 때 한 번만 구한다
 	for _, s := range sites {
 		if budget <= 0 {
 			break
@@ -33,7 +34,14 @@ func (h *Recorder) cleanup(ctx context.Context, tx store.Tx) error {
 		if s.CleanedDay == today.Format(time.DateOnly) {
 			continue
 		}
-		if err := h.cleanupSite(ctx, tx, s, today, &budget); err != nil {
+		if gate == nil {
+			g, err := h.archiveGate(ctx, tx)
+			if err != nil {
+				return err
+			}
+			gate = &g
+		}
+		if err := h.cleanupSite(ctx, tx, s, today, *gate, &budget); err != nil {
 			return err
 		}
 	}
@@ -41,7 +49,8 @@ func (h *Recorder) cleanup(ctx context.Context, tx store.Tx) error {
 }
 
 // cleanupSite 는 사이트 하나를 budget 안에서 정리하고 진행을 기록한다. 다 마쳤을 때만 오늘을 기록한다.
-func (h *Recorder) cleanupSite(ctx context.Context, tx store.Tx, s model.Site, today time.Time, budget *int) error {
+// gate 는 보관을 기다리는 가장 이른 달(YYYY-MM)이고, 보관하지 않으면 빈 값이다.
+func (h *Recorder) cleanupSite(ctx context.Context, tx store.Tx, s model.Site, today time.Time, gate string, budget *int) error {
 	if s.RetentionDays > 0 {
 		first := today.AddDate(0, 0, -s.RetentionDays)
 		n, err := tx.DeleteStatsBefore(ctx, s.SiteID, first, first.Format(time.DateOnly), *budget)
@@ -53,7 +62,13 @@ func (h *Recorder) cleanupSite(ctx context.Context, tx store.Tx, s model.Site, t
 		}
 	}
 
-	detailFrom, done, err := h.compact(ctx, tx, s, today.AddDate(0, 0, -h.opts.DetailRetentionDays), budget)
+	cutoff := today.AddDate(0, 0, -h.opts.DetailRetentionDays)
+	if gate != "" { // 보관하지 않은 달은 합치지 않는다. 그 달의 1일이 더 앞이면 그날까지만 합친다
+		if m, err := time.ParseInLocation(monthLayout, gate, today.Location()); err == nil && m.Before(cutoff) {
+			cutoff = m
+		}
+	}
+	detailFrom, done, err := h.compact(ctx, tx, s, cutoff, budget)
 	if err != nil {
 		return err
 	}

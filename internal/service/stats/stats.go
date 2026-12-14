@@ -167,7 +167,15 @@ func (s *Service) Info(ctx context.Context, siteID string) (Info, error) {
 	info := Info{Site: site, DetailDays: cmp.Or(s.DetailRetentionDays, hit.DefaultDetailDays)}
 	err = s.viewer.View(ctx, siteID, func(ctx context.Context, rd store.Reader, pending model.Delta) error {
 		total, err := rd.GetTotal(ctx, siteID, "")
+		if err != nil {
+			return err
+		}
 		info.HasData = total.Views > 0 || pending.Totals[model.TotalKey{SiteID: siteID}].Views > 0
+		if info.HasData {
+			return nil
+		}
+		// 누적 카운터가 없어도 시간 집계가 있으면 기록이 있는 것이다. (월별 보관 파일은 누적 카운터를 담지 않는다)
+		_, info.HasData, err = rd.GetFirstHour(ctx, siteID, time.Unix(0, 0))
 		return err
 	})
 	return info, err

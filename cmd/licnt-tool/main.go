@@ -3,6 +3,8 @@
 //	licnt-tool hash-password                                       관리자 비밀번호의 해시를 만든다 (ADMIN_PASSWORD_HASH)
 //	licnt-tool restore --replica <url> --out <파일> [--at <시각>]  복제본의 한 시점을 파일로 복원한다
 //	licnt-tool publish --db <파일> --replica <url>                 DB 파일을 비어 있는 새 복제본 위치에 올린다
+//	licnt-tool archive list --archive <url>                        월별 보관 파일이 있는 달을 보여 준다
+//	licnt-tool archive get --archive <url> --month <YYYY-MM> --out <파일>   보관 파일을 내려받는다
 package main
 
 import (
@@ -22,7 +24,9 @@ import (
 const usage = `usage:
   licnt-tool hash-password    (비밀번호는 터미널에서 묻거나 표준 입력의 첫 줄로 받는다)
   licnt-tool restore --replica <url> --out <파일> [--at <RFC3339 시각>]
-  licnt-tool publish --db <파일> --replica <url>`
+  licnt-tool publish --db <파일> --replica <url>
+  licnt-tool archive list (--archive <url> | --replica <url>)
+  licnt-tool archive get (--archive <url> | --replica <url>) --month <YYYY-MM> --out <파일>`
 
 func main() {
 	var cmd string
@@ -37,6 +41,8 @@ func main() {
 		err = restore(context.Background(), os.Args[2:], os.Stderr)
 	case cmd == "publish":
 		err = publish(context.Background(), os.Args[2:], os.Stderr)
+	case cmd == "archive":
+		err = archiveCmd(context.Background(), os.Args[2:], os.Stdout, os.Stderr)
 	default:
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)

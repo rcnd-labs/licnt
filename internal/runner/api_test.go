@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
 	"github.com/gtcheols/rcnd-licnt/internal/service/auth"
 )
 
@@ -215,4 +217,26 @@ func TestLoginDisabledWithoutPassword(t *testing.T) {
 	c := &apiClient{t: t, base: url, http: http.DefaultClient}
 	c.want(401, "POST", "/v1/auth/login", `{"password":""}`)
 	c.want(401, "GET", "/v1/admin/sites", "", "Cookie", "licnt_session=9999999999.x")
+}
+
+// 월별 보관 파일처럼 누적 카운터 없이 시간 집계만 있는 사이트도 기록이 있는 것으로 본다.
+func TestInfoHasDataWithoutTotals(t *testing.T) {
+	r, c := apiServer(t)
+	c.want(204, "POST", "/v1/auth/login", `{"password":"`+password+`"}`, "Origin", c.base)
+	site := c.want(201, "POST", "/v1/admin/sites", `{"name":"Blog","domain":"blog.example.com","timezone":"Asia/Seoul"}`)
+	id := site["site_id"].(string)
+	if info := c.want(200, "GET", "/v1/sites/"+id, ""); info["has_data"] != false {
+		t.Fatalf("빈 사이트 info = %v", info)
+	}
+	err := r.repo.Write(context.Background(), func(ctx context.Context, tx store.Tx) error {
+		return tx.ApplyDelta(ctx, model.Delta{Pages: map[model.PageKey]model.Count{
+			{SiteID: id, Hour: time.Date(2026, 10, 5, 3, 0, 0, 0, time.UTC).Unix()}: {Views: 3, Visits: 2},
+		}})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info := c.want(200, "GET", "/v1/sites/"+id, ""); info["has_data"] != true {
+		t.Fatalf("시간 집계만 있는 사이트 info = %v", info)
+	}
 }
