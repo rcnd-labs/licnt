@@ -16,3 +16,4 @@
 - M10 배포·복구 : `licnt-tool restore`(지정 시점 복원), `licnt-tool publish`(새 복제본 위치에 올리기), `deploy/rollback.sh`, 설치·운영 문서 `deploy/README.md`. `deploy.sh` 는 배포 뒤 트래픽을 최신 리비전으로 되돌림
 - M11 상세 보관 기간 `STATS_DETAIL_RETENTION_DAYS`(기본 90) : 지난 시간 집계는 일 단위로 합치고 페이지별 항목 집계는 삭제 (**되돌릴 수 없음**). 집계 정리는 사이트마다 하루 한 번. DB 마이그레이션 4 (`site` 에 `site_no`·`cleaned_day`·`detail_from` 추가, 경로·항목 값을 사전 테이블 `path_dic`·`dim_value_dic` 의 번호로 저장하도록 집계 테이블을 다시 만듦, 색인 `dim_stat_site_day`·`page_stat_site_hour` 제거) — 배포 뒤에는 이전 버전으로 롤백할 수 없음. 성능 확인 도구 `cmd/licnt-load`
 - 항목 값(유입 경로, 캠페인 등)의 가짓수 상한 `COLLECT_MAX_VALUES_PER_DAY`(기본 500, 사이트·날짜·종류별). 넘는 새 값은 `(other)`(화면에는 "(기타)")로 합산
+- 종료할 때 복제할 변경이 없으면(작성 권한이 남아 있어도) 마지막 복제를 하지 않는다. Litestream 0.5.20 은 동기화한 적 없는 DB 를 닫을 때 DB 전체를 올리기 때문이다. (작업 공간의 다른 프로젝트가 0.5.20 을 요구해 licnt 도 0.5.20 으로 빌드된다)
