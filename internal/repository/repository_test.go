@@ -309,3 +309,13 @@ func TestCloseWithoutLeaseWritesNothing(t *testing.T) {
 	}
 	eq(t, e.c.take(), []string{"replica-close-discard", "store-close"})
 }
+
+// 작성 권한이 남아 있어도(반납 실패 등) 복제할 변경이 없으면 마지막 복제를 하지 않는다.
+func TestCloseWithLeaseButNothingToReplicateWritesNothing(t *testing.T) {
+	e := newEnv(t, true)
+	e.lease.held = true // 변경은 모두 복제했지만 권한 반납에 실패한 상태
+	if err := e.repo.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	eq(t, e.c.take(), []string{"replica-close-discard", "store-close", "release"})
+}

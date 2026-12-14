@@ -225,9 +225,11 @@ func TestCloseWithoutFlushWritesNothing(t *testing.T) {
 	}
 }
 
-func TestNoSyncMeansNoUpload(t *testing.T) {
+// 복원만 하고 바꾼 것이 없으면 종료해도 올리지 않는다. 호출하는 쪽(repository)이 복제할 변경이 없을 때
+// flush=false 로 닫는다. (flush=true 로 닫으면 Litestream 0.5.20 부터는 동기화한 적 없는 DB 를 통째로 올린다)
+func TestNothingToReplicateMeansNoUpload(t *testing.T) {
 	dir := t.TempDir()
-	r, cl := newRep(t, dir, nil)
+	r, _ := newRep(t, dir, nil)
 	n := start(t, r)
 	n.write(10)
 	n.sync()
@@ -235,11 +237,10 @@ func TestNoSyncMeansNoUpload(t *testing.T) {
 	r2, cl2 := newRep(t, dir, nil)
 	n2 := start(t, r2)
 	puts := cl2.puts.Load()
-	n2.close(true) // 바꾼 것이 없으면 종료해도 올리지 않는다
+	n2.close(false)
 	if cl2.puts.Load() != puts {
 		t.Fatal("바꾼 것이 없는데 종료할 때 올렸다")
 	}
-	_ = cl
 }
 
 func TestMaintainCompactsAndKeepsData(t *testing.T) {
