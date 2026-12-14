@@ -300,8 +300,8 @@ func (r *Repository) Status() model.RepositoryStatus {
 	return st
 }
 
-// Close 는 작성 권한이 있으면 마지막 복제를 하고 권한을 반납한 뒤 DB 를 닫는다.
-// 권한이 없으면 복제본에 아무것도 쓰지 않는다.
+// Close 는 작성 권한이 있고 복제하지 못한 변경이 있으면 마지막 복제를 하고, 권한을 반납한 뒤 DB 를 닫는다.
+// 권한이 없거나 복제할 것이 없으면 복제본에 아무것도 쓰지 않는다.
 func (r *Repository) Close(ctx context.Context) error {
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
@@ -316,7 +316,9 @@ func (r *Repository) Close(ctx context.Context) error {
 	r.swapMu.Lock()
 	defer r.swapMu.Unlock()
 	writer := r.deps.Lease.Held()
-	err := r.closeStoreLocked(ctx, writer)
+	// 복제하지 못한 변경이 있을 때만 마지막 복제를 한다. 권한 반납에 실패해 권한이 남아 있어도 바뀐 것이 없으면
+	// 올리지 않는다. (Litestream 0.5.20 은 동기화한 적 없는 DB 를 닫을 때 DB 전체를 올린다)
+	err := r.closeStoreLocked(ctx, writer && r.dirty)
 	if writer {
 		err = errors.Join(err, r.deps.Lease.Release(ctx))
 	}
