@@ -11,7 +11,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 // DefaultMaxBodyBytes 는 수집 요청 본문의 기본 상한이다.

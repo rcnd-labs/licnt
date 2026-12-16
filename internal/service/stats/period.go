@@ -3,7 +3,7 @@ package stats
 import (
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 const (

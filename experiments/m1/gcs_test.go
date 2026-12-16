@@ -11,7 +11,7 @@ import (
 
 	"cloud.google.com/go/storage"
 	"github.com/benbjohnson/litestream/gs"
-	"github.com/gtcheols/rcnd-licnt/experiments/m1/gcslease"
+	"github.com/rcnd-labs/licnt/experiments/m1/gcslease"
 )
 
 // 실제 GCS 를 쓰는 실험이다. LAB_BUCKET 이 있을 때만 실행하며, 실행마다 고유한 경로를 쓰고 끝나면 지운다.

@@ -8,7 +8,7 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/logs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 const (

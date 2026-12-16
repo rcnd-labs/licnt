@@ -7,8 +7,8 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/logs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 // 종료할 때 다른 인스턴스가 쓰는 중이면 이 간격으로 다시 시도한다. (합해 약 3초, 종료 마감 안)

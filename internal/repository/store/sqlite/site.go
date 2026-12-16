@@ -8,7 +8,7 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/dbs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 // queries 는 Reader 와 Tx 의 구현이다. 트랜잭션 안에서는 ctx 가 트랜잭션을 싣고 있다.

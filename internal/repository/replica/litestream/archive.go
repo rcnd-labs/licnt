@@ -17,7 +17,7 @@ import (
 	ls "github.com/benbjohnson/litestream"
 	"google.golang.org/api/iterator"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
+	"github.com/rcnd-labs/licnt/internal/repository/replica"
 )
 
 const archiveExt = ".db"

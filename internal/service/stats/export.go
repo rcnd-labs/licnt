@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 // Export 는 내보낼 집계이다. Rows 는 날짜, 페이지뷰 먼저, 경로 순이다.

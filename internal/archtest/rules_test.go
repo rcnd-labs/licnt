@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-const modulePath = "github.com/gtcheols/rcnd-licnt"
+const modulePath = "github.com/rcnd-labs/licnt"
 
 const commonPath = "github.com/rcnd-labs/rcnd-common/"
 

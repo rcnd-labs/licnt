@@ -8,8 +8,8 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/server/handlers"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/server/handlers"
 )
 
 // 로그인 시도 상한 (IP 별 1분). 비밀번호를 대입해 보는 것을 늦춘다.

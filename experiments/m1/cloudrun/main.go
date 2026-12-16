@@ -26,7 +26,7 @@ import (
 	"github.com/superfly/ltx"
 	_ "modernc.org/sqlite"
 
-	"github.com/gtcheols/rcnd-licnt/experiments/m1/gcslease"
+	"github.com/rcnd-labs/licnt/experiments/m1/gcslease"
 )
 
 type counted struct {

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/gtcheols/rcnd-licnt/internal/server/handlers"
+	"github.com/rcnd-labs/licnt/internal/server/handlers"
 )
 
 func webRequest(h http.Handler, path, encoding string) *httptest.ResponseRecorder {

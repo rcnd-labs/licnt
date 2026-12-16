@@ -8,8 +8,8 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/clocks"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 // 미반영분의 방문 판정은 DB 의 방문, 버퍼 안의 중복, 솔트 교체를 플러시와 같게 다루고 DB 에 쓰지 않는다.

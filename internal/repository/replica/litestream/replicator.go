@@ -19,7 +19,7 @@ import (
 	"github.com/rcnd-labs/rcnd-common/clocks"
 	"github.com/superfly/ltx"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
+	"github.com/rcnd-labs/licnt/internal/repository/replica"
 )
 
 // 기본값.

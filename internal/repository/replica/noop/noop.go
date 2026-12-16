@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
+	"github.com/rcnd-labs/licnt/internal/repository/replica"
 )
 
 // Replicator 는 아무것도 복원하거나 복제하지 않는다. 로컬 DB 파일을 그대로 쓴다.

@@ -10,7 +10,7 @@ import (
 	ls "github.com/benbjohnson/litestream"
 	"github.com/rcnd-labs/rcnd-common/clocks"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
+	"github.com/rcnd-labs/licnt/internal/repository/replica"
 )
 
 // NewLease 는 복제본 URL 에 맞는 작성 권한을 만든다. gs:// 는 GCS 객체, 그 밖의 파일 경로는 파일이다.

@@ -11,7 +11,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/rcnd-labs/rcnd-common/clocks"
 
-	"github.com/gtcheols/rcnd-licnt/internal/server/handlers"
+	"github.com/rcnd-labs/licnt/internal/server/handlers"
 )
 
 // Deps 는 server 가 쓰는 의존성이다.

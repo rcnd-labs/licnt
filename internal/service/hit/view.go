@@ -5,8 +5,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 // View 는 DB 값(rd)과 사이트의 미반영분(pending)을 겹침 없이 함께 읽게 한다.

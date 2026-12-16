@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 // 플러시 한 번에 정리하는 행의 상한. (남은 것은 다음 플러시에서 한다. 하루치 합치기는 나누지 않아 넘을 수 있다)
