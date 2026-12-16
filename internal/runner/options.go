@@ -3,7 +3,7 @@ package runner
 import (
 	"github.com/rcnd-labs/rcnd-common/apps"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/config"
+	"github.com/rcnd-labs/licnt/internal/base/config"
 )
 
 // Options 는 licnt 서버의 실행 옵션(실행 방식, 설정 로딩, 로거)이다.

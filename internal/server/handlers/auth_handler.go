@@ -6,7 +6,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 // SessionCookie 는 관리자 세션 쿠키의 이름이다. 방문자 브라우저에는 저장하지 않는다.

@@ -18,7 +18,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/gtcheols/rcnd-licnt/internal/service/auth"
+	"github.com/rcnd-labs/licnt/internal/service/auth"
 )
 
 const usage = `usage:

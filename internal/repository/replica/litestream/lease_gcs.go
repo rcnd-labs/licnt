@@ -12,7 +12,7 @@ import (
 	"cloud.google.com/go/storage"
 	"google.golang.org/api/googleapi"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
+	"github.com/rcnd-labs/licnt/internal/repository/replica"
 )
 
 // gcsLease 는 GCS 객체 하나의 조건부 쓰기로 만든 작성 권한이다.

@@ -8,8 +8,8 @@ import (
 	"github.com/rcnd-labs/rcnd-common/clocks"
 	"github.com/rcnd-labs/rcnd-common/dss"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/server/handlers"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/server/handlers"
 )
 
 // 요청 수를 기억하는 IP 의 상한. 넘으면 가장 오래 오지 않은 IP 부터 잊는다.

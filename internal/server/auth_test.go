@@ -7,7 +7,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 type fakeTokens map[string]string

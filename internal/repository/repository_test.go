@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/replica"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 // calls 는 가짜들이 부른 순서를 기록한다.

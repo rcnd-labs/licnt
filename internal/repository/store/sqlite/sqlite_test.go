@@ -9,8 +9,8 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/dbs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 func open(t *testing.T) (*Store, string) {

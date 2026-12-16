@@ -10,7 +10,7 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/clocks"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
+	"github.com/rcnd-labs/licnt/internal/repository/replica"
 )
 
 func TestFileLease(t *testing.T) {

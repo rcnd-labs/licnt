@@ -6,7 +6,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 // StatusOf 는 오류를 HTTP 상태 코드로 바꾼다. 03 의 "응답 코드" 표를 따르며,

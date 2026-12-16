@@ -14,10 +14,10 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/clocks"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store/sqlite"
-	"github.com/gtcheols/rcnd-licnt/internal/service/hit"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/repository/store/sqlite"
+	"github.com/rcnd-labs/licnt/internal/service/hit"
 )
 
 // 가상 데이터의 가정. 방문 시각은 고르게 흩어 행 수가 적게 나오지 않게 한다.

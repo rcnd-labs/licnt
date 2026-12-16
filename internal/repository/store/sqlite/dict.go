@@ -8,7 +8,7 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/dbs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 // 집계는 사이트, 경로, 항목 값을 번호로 저장한다. (행마다 긴 문자열을 되풀이하지 않기 위함)

@@ -6,8 +6,8 @@ import (
 	"crypto/sha256"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 const saltBytes = 32

@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica/litestream"
+	"github.com/rcnd-labs/licnt/internal/repository/replica/litestream"
 )
 
 // archiveCmd 는 월별 보관 파일을 조회한다. 보관 파일은 읽기만 하고 바꾸거나 지우지 않는다.

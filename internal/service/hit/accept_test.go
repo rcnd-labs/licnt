@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 func TestNormalizePage(t *testing.T) {

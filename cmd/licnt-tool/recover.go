@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica/litestream"
+	"github.com/rcnd-labs/licnt/internal/repository/replica/litestream"
 )
 
 // restore 는 복제본의 한 시점을 별도 파일로 복원한다. 복제본은 바꾸지 않는다.

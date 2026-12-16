@@ -14,9 +14,9 @@ import (
 	"github.com/rcnd-labs/rcnd-common/clocks"
 	"github.com/rcnd-labs/rcnd-common/logs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/replica"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 // 로그 속성 이름.

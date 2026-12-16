@@ -12,7 +12,7 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/clocks"
 
-	"github.com/gtcheols/rcnd-licnt/internal/repository/replica"
+	"github.com/rcnd-labs/licnt/internal/repository/replica"
 )
 
 // fileLease 는 파일 하나로 만든 작성 권한이다. 같은 컴퓨터의 여러 프로세스 사이에서만 유효하며,

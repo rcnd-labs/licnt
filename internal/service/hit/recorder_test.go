@@ -11,9 +11,9 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/clocks"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store/sqlite"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/repository/store/sqlite"
 )
 
 // fakeRepo 는 임시 SQLite 에 반영하고, 정해 둔 오류를 순서대로 낸다.

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/config"
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/config"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 // dataConf 는 임시 디렉터리의 파일 복제본을 쓰는 설정이다. 같은 replicaDir 를 가리키면 같은 복제본이다.

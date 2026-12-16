@@ -3,7 +3,7 @@ package hit
 import (
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 func newDelta() model.Delta {

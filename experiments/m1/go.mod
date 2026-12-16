@@ -1,4 +1,4 @@
-module github.com/gtcheols/rcnd-licnt/experiments/m1
+module github.com/rcnd-labs/licnt/experiments/m1
 
 go 1.27.3
 

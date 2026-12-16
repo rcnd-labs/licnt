@@ -1,4 +1,4 @@
-# rcnd-licnt
+# licnt
 
 쿠키를 쓰지 않는 경량 웹 방문 분석 서비스입니다. Cloud Run + SQLite + Litestream 을 대상으로 합니다.
 
@@ -24,9 +24,9 @@
 
 ```sh
 # rcnd 루트에서 한 번
-go work use ./rcnd-licnt
+go work use ./licnt
 
-# rcnd-licnt 에서
+# licnt 에서
 make check    # build, vet, gofmt 검사, test (의존 규칙 포함), 화면 타입 검사와 테스트, count.js 크기 검사 (Node 필요)
 make run      # 로컬 실행 (기본 포트 8080, 복제 없음)
 curl http://localhost:8080/health/check

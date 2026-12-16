@@ -10,7 +10,7 @@ import (
 	"github.com/rcnd-labs/rcnd-common/ctxs"
 	"github.com/rcnd-labs/rcnd-common/logs"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 // maxJSONBytes 는 관리·인증 요청 본문의 상한이다.

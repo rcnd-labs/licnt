@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/repository/store"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/repository/store"
 )
 
 func send(t *testing.T, h *Recorder, in model.HitReq) {

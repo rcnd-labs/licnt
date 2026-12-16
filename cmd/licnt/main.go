@@ -7,7 +7,7 @@ import (
 
 	"github.com/rcnd-labs/rcnd-common/apps"
 
-	"github.com/gtcheols/rcnd-licnt/internal/runner"
+	"github.com/rcnd-labs/licnt/internal/runner"
 )
 
 // version, build 는 빌드할 때 -ldflags 로 바꾼다.

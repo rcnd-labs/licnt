@@ -18,7 +18,7 @@ import (
 	"github.com/rcnd-labs/rcnd-common/clocks"
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 // 비밀번호와 키의 길이 제한. bcrypt 는 72바이트까지만 쓴다.

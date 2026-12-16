@@ -8,9 +8,9 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
-	"github.com/gtcheols/rcnd-licnt/internal/service/admin"
-	"github.com/gtcheols/rcnd-licnt/internal/service/stats"
+	"github.com/rcnd-labs/licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/service/admin"
+	"github.com/rcnd-labs/licnt/internal/service/stats"
 )
 
 // SiteAdmin 은 사이트 관리이다. *admin.Service 가 구현한다.

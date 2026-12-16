@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/config"
+	"github.com/rcnd-labs/licnt/internal/base/config"
 )
 
 func start(t *testing.T, ctx context.Context, handler http.Handler) (*Runner, string) {

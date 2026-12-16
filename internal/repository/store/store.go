@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/gtcheols/rcnd-licnt/internal/base/model"
+	"github.com/rcnd-labs/licnt/internal/base/model"
 )
 
 // SiteReader 는 사이트를 읽는다. 없는 사이트는 model.ErrSiteNotFound 이다.
