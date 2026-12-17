@@ -19,3 +19,4 @@
 - M13 월별 보관 : 끝난 지 3일이 지난 달의 상세 집계(시간 집계, 항목 집계, 사이트 이름·도메인·시간대)를 월마다 SQLite 파일 `<archive.url>/<YYYY-MM>.db` 로 저장하고(이미 있으면 덮어쓰지 않음), **보관에 성공한 달만 합치고 지운다**. 위치는 `ARCHIVE_URL`(비우면 `REPLICA_URL` + `-archive`, `off` 이면 보관하지 않고 바로 정리). 보관 기록 `archive` 테이블(DB 마이그레이션 5). `licnt-tool archive list|get`
 - 종료할 때 복제할 변경이 없으면(작성 권한이 남아 있어도) 마지막 복제를 하지 않는다. Litestream 0.5.20 은 동기화한 적 없는 DB 를 닫을 때 DB 전체를 올리기 때문이다. (작업 공간의 다른 프로젝트가 0.5.20 을 요구해 licnt 도 0.5.20 으로 빌드된다)
 - 빌드 : `rcnd-common` 을 `go.work` 대신 `go.mod` 의 `require`(v0.9.0)로 참조한다. `Makefile` 이 `GOWORK=off` 로 빌드하고 `make check` 에 `go.mod` 의 `replace` 검사를 더했다. 배포 이미지의 빌드 버전에는 `rcnd-common` 의 커밋 대신 모듈 버전이 들어간다. 동작 변경은 없다
+- HTTP 인터페이스 규격 `api/licnt.loft.yml` 추가 (OpenAPI 3.0, SpecLoft Editor 에서 열 수 있음). 동작 변경은 없다

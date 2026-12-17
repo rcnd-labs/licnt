@@ -1,0 +1,1121 @@
+loft: "1"
+kind: openapi30
+openapi: 3.0.3
+info:
+  title: licnt API
+  description: |
+    쿠키를 쓰지 않는 경량 방문 분석 서비스 licnt 의 HTTP 인터페이스이다.
+    수집(`/count`)과 카운터(`/counter`)는 방문자 브라우저가 호출하고, `/v1` 아래는 관리자 화면과 통계 조회가 쓴다.
+
+    - 관리자 API 는 로그인 세션 쿠키(`licnt_session`)가 필요하다. 변경 요청(POST, PATCH, DELETE)은 다른 출처의 브라우저 요청을 거부한다.
+    - 통계 조회 API(`/v1/sites/{siteId}...`)는 세션 쿠키 또는 해당 사이트의 API 토큰(`Authorization: Bearer`)으로 호출한다. API 토큰은 관리자 API 를 호출할 수 없다.
+    - `/v1`, `/counter` 의 오류는 `{code, message, request_id}` 본문으로 응답한다. `/count` 와 라우터가 만든 오류(404, 405)는 본문 없이 상태 코드만 응답한다.
+    - 시각은 UTC(RFC 3339)이다. 통계의 일 단위 날짜는 사이트의 시간대 기준이다.
+  version: 0.5.0
+  license:
+    name: 내부 사용
+servers:
+  - url: https://licnt-666489685085.us-central1.run.app
+    description: 상용
+  - url: http://localhost:8080
+    description: 로컬 (make run)
+tags:
+  - name: collect
+    description: 수집 (방문자 브라우저)
+  - name: counter
+    description: 공개 카운터
+  - name: auth
+    description: 관리자 로그인
+  - name: admin
+    description: 사이트·토큰 관리, 시스템 상태 (관리자 세션)
+  - name: stats
+    description: 통계 조회 (관리자 세션 또는 API 토큰)
+  - name: ops
+    description: 운영
+paths:
+  /health/check:
+    get:
+      tags:
+        - ops
+      summary: 상태 확인
+      description: 복원이 끝나고 DB 에 접근할 수 있으면 200 이다. 내부 정보는 응답에 담지 않는다.
+      operationId: checkHealth
+      responses:
+        "200":
+          description: 정상
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        "503":
+          description: 복원 중이거나 DB 에 접근할 수 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /count.js:
+    get:
+      tags:
+        - collect
+      summary: 추적 스크립트
+      description: 방문자 브라우저가 읽는 추적 스크립트이다. 캐시를 허용한다.
+      operationId: getScript
+      responses:
+        "200":
+          description: 추적 스크립트
+          content:
+            text/javascript:
+              schema:
+                type: string
+        "404":
+          description: 스크립트가 없음
+  /count:
+    get:
+      tags:
+        - collect
+      summary: 히트 수집 (이미지 픽셀)
+      description: |
+        스크립트를 쓰지 않는 환경에서 이미지 요청으로 히트를 보낸다. 봇과 미리 읽기 요청은 세지 않는다.
+        오류는 본문 없이 상태 코드로만 알린다. 응답은 캐시하지 않는다.
+      operationId: countHitByImage
+      parameters:
+        - $ref: '#/components/parameters/SiteCode'
+        - name: path
+          in: query
+          description: 페이지 경로
+          schema:
+            type: string
+        - name: event
+          in: query
+          description: 클릭 이벤트이면 true. 이 경우 path 는 이벤트 이름이다
+          schema:
+            type: boolean
+            default: false
+        - name: referrer
+          in: query
+          description: 유입 경로 주소
+          schema:
+            type: string
+        - name: query
+          in: query
+          description: 주소의 질의 문자열 (캠페인 값을 읽는다)
+          schema:
+            type: string
+        - name: screen_width
+          in: query
+          description: 화면 너비 (픽셀)
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: 수락함 (1x1 투명 GIF)
+          content:
+            image/gif:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: 요청 형식 오류
+        "404":
+          description: 알 수 없는 사이트 코드
+        "429":
+          description: 요청이 너무 많음 (IP 별 분당 한도)
+        "503":
+          description: 쓸 수 없는 상태 (작성 권한이나 복제 문제)
+    post:
+      tags:
+        - collect
+      summary: 히트 수집
+      description: |
+        본문은 Content-Type 과 관계없이 JSON 으로 읽는다. `text/plain` 으로 보내면 브라우저의 사전 요청(preflight)을 피할 수 있고 `sendBeacon` 을 쓸 수 있다.
+        응답은 어느 출처의 브라우저에서도 받을 수 있다 (`Access-Control-Allow-Origin: *`).
+      operationId: countHit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HitRequest'
+          text/plain:
+            schema:
+              $ref: '#/components/schemas/HitRequest'
+      responses:
+        "204":
+          description: 수락함
+        "400":
+          description: 본문을 읽을 수 없거나 형식 오류
+        "404":
+          description: 알 수 없는 사이트 코드
+        "413":
+          description: 본문이 너무 큼 (기본 4096 바이트)
+        "429":
+          description: 요청이 너무 많음 (IP 별 분당 한도)
+        "503":
+          description: 쓸 수 없는 상태 (작성 권한이나 복제 문제)
+    options:
+      tags:
+        - collect
+      summary: 수집의 사전 요청
+      description: application/json 으로 보내는 호출의 CORS 사전 요청에 응답한다.
+      operationId: preflightCount
+      responses:
+        "204":
+          description: 허용 (GET, POST, OPTIONS)
+  /counter:
+    get:
+      tags:
+        - counter
+      summary: 공개 카운터
+      description: |
+        오늘과 누적의 페이지뷰·방문 수를 돌려준다. 히트를 기록하지 않는다.
+        카운터를 공개한 사이트만 응답하며, 사이트 도메인에서 온 브라우저 호출만 응답을 읽을 수 있다.
+      operationId: getCounter
+      parameters:
+        - $ref: '#/components/parameters/SiteCode'
+        - name: path
+          in: query
+          description: 페이지 경로. 비우면 사이트 전체
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 카운터
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Counter'
+        "400":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/auth/login:
+    post:
+      tags:
+        - auth
+      summary: 관리자 로그인
+      description: 비밀번호를 확인하고 세션 쿠키(`licnt_session`)를 발급한다. IP 별 1분에 5번까지 시도할 수 있다.
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        "204":
+          description: 로그인됨. 세션 쿠키를 설정한다
+          headers:
+            Set-Cookie:
+              description: licnt_session (HttpOnly, SameSite=Strict, HTTPS 에서는 Secure)
+              schema:
+                type: string
+        "400":
+          $ref: '#/components/responses/Error'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: '#/components/responses/Error'
+  /v1/auth/logout:
+    post:
+      tags:
+        - auth
+      summary: 로그아웃
+      description: 세션 쿠키를 지운다.
+      operationId: logout
+      responses:
+        "204":
+          description: 로그아웃됨
+        "403":
+          $ref: '#/components/responses/Error'
+  /v1/admin/sites:
+    get:
+      tags:
+        - admin
+      summary: 사이트 목록
+      description: 사이트 목록과 방문 요약(오늘, 최근 7일, 누적)을 돌려준다.
+      operationId: listSites
+      security:
+        - session: []
+      responses:
+        "200":
+          description: 사이트 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SiteSummary'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+        - admin
+      summary: 사이트 등록
+      description: 이름, 도메인, 시간대는 필수이다. 모르는 항목이 있으면 거부한다.
+      operationId: createSite
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteRequest'
+      responses:
+        "201":
+          description: 등록됨
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteDetail'
+        "400":
+          $ref: '#/components/responses/Error'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "413":
+          $ref: '#/components/responses/Error'
+        "503":
+          $ref: '#/components/responses/Error'
+  /v1/admin/sites/{siteId}:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags:
+        - admin
+      summary: 사이트 설정과 설치 코드
+      operationId: getSite
+      security:
+        - session: []
+      responses:
+        "200":
+          description: 사이트 설정
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteDetail'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+    patch:
+      tags:
+        - admin
+      summary: 사이트 설정 변경
+      description: 지정한 항목만 바꾼다. 보내지 않은 항목은 그대로이다.
+      operationId: updateSite
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteRequest'
+      responses:
+        "200":
+          description: 변경됨
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteDetail'
+        "400":
+          $ref: '#/components/responses/Error'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+        "413":
+          $ref: '#/components/responses/Error'
+        "503":
+          $ref: '#/components/responses/Error'
+    delete:
+      tags:
+        - admin
+      summary: 사이트 삭제
+      description: 사이트와 그 통계를 지운다. 이미 만든 월별 보관 파일은 지워지지 않는다.
+      operationId: deleteSite
+      security:
+        - session: []
+      responses:
+        "204":
+          description: 삭제됨
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+        "503":
+          $ref: '#/components/responses/Error'
+  /v1/admin/storage:
+    get:
+      tags:
+        - admin
+      summary: 시스템 상태
+      description: DB 크기와 플러시·복제 상태이다. 값은 응답한 인스턴스의 것이다.
+      operationId: getStorage
+      security:
+        - session: []
+      responses:
+        "200":
+          description: 시스템 상태
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Storage'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+  /v1/admin/tokens:
+    get:
+      tags:
+        - admin
+      summary: API 토큰 목록
+      operationId: listTokens
+      security:
+        - session: []
+      responses:
+        "200":
+          description: 토큰 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Token'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+        - admin
+      summary: API 토큰 발급
+      description: 사이트 하나에 토큰을 발급한다. 토큰 원문은 이 응답에만 담기고 다시 볼 수 없다.
+      operationId: createToken
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        "201":
+          description: 발급됨
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        "400":
+          $ref: '#/components/responses/Error'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+        "413":
+          $ref: '#/components/responses/Error'
+        "503":
+          $ref: '#/components/responses/Error'
+  /v1/admin/tokens/{tokenId}:
+    parameters:
+      - name: tokenId
+        in: path
+        required: true
+        description: 토큰 식별자
+        schema:
+          type: string
+    delete:
+      tags:
+        - admin
+      summary: API 토큰 폐기
+      operationId: revokeToken
+      security:
+        - session: []
+      responses:
+        "204":
+          description: 폐기됨
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+        "503":
+          $ref: '#/components/responses/Error'
+  /v1/sites/{siteId}:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags:
+        - stats
+      summary: 사이트 정보와 수집 여부
+      operationId: getSiteInfo
+      security:
+        - session: []
+        - apiToken: []
+      responses:
+        "200":
+          description: 사이트 정보
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteInfo'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+  /v1/sites/{siteId}/summary:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags:
+        - stats
+      summary: 합계와 추이
+      description: "기간이 최근 며칠 이내이면 시간 단위(`unit: hour`), 그보다 길면 일 단위(`unit: day`)로 나눈다."
+      operationId: getSummary
+      security:
+        - session: []
+        - apiToken: []
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/PathFilter'
+      responses:
+        "200":
+          description: 합계와 추이
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Summary'
+        "400":
+          $ref: '#/components/responses/Error'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+  /v1/sites/{siteId}/paths:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags:
+        - stats
+      summary: 경로 또는 이벤트 순위
+      operationId: listPaths
+      security:
+        - session: []
+        - apiToken: []
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - name: event
+          in: query
+          description: true 이면 클릭 이벤트의 순위
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        "200":
+          description: 순위
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PathRanking'
+        "400":
+          $ref: '#/components/responses/Error'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+  /v1/sites/{siteId}/dimensions/{kind}:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+      - name: kind
+        in: path
+        required: true
+        description: 항목의 종류
+        schema:
+          type: string
+          enum:
+            - referrer
+            - campaign
+            - browser
+            - os
+            - size
+            - language
+    get:
+      tags:
+        - stats
+      summary: 항목 값 순위
+      description: 유입 경로, 캠페인, 브라우저, 운영체제, 화면 크기, 언어별 순위이다.
+      operationId: listDimension
+      security:
+        - session: []
+        - apiToken: []
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/PathFilter'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        "200":
+          description: 순위
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValueRanking'
+        "400":
+          $ref: '#/components/responses/Error'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+  /v1/sites/{siteId}/export:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags:
+        - stats
+      summary: 집계를 CSV 로 내려받기
+      description: |
+        열은 `date, path, event, views, visits` 이다. 앞에 BOM 이 있어 표 계산 도구가 UTF-8 로 읽는다.
+        수식으로 읽힐 수 있는 값은 앞에 작은따옴표를 붙인다.
+      operationId: exportStats
+      security:
+        - session: []
+        - apiToken: []
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/PathFilter'
+      responses:
+        "200":
+          description: CSV 파일
+          headers:
+            Content-Disposition:
+              description: attachment; filename="licnt_<from>_<to>.csv"
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: '#/components/responses/Error'
+        "401":
+          $ref: '#/components/responses/Error'
+        "403":
+          $ref: '#/components/responses/Error'
+        "404":
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - unavailable
+    ErrorBody:
+      type: object
+      required:
+        - code
+        - message
+        - request_id
+      properties:
+        code:
+          type: string
+          description: 오류 코드. 상태 코드는 BAD_REQUEST 400, UNAUTHORIZED 401, PERMISSION_DENIED 403, SITE_NOT_FOUND 404, PAYLOAD_TOO_LARGE 413, RATE_LIMITED 429, NOT_WRITER·REPLICATION_FAILED·STORE_UNAVAILABLE 503, INTERNAL_ERROR 500
+          enum:
+            - BAD_REQUEST
+            - UNAUTHORIZED
+            - PERMISSION_DENIED
+            - SITE_NOT_FOUND
+            - PAYLOAD_TOO_LARGE
+            - RATE_LIMITED
+            - NOT_WRITER
+            - REPLICATION_FAILED
+            - STORE_UNAVAILABLE
+            - INTERNAL_ERROR
+        message:
+          type: string
+        request_id:
+          type: string
+    HitRequest:
+      type: object
+      required:
+        - site_code
+      properties:
+        site_code:
+          type: string
+          description: 사이트 코드
+        path:
+          type: string
+          description: 페이지 경로. 이벤트이면 이벤트 이름
+        event:
+          type: boolean
+          default: false
+          description: 클릭 이벤트이면 true
+        referrer:
+          type: string
+          description: 유입 경로 주소
+        query:
+          type: string
+          description: 주소의 질의 문자열 (캠페인 값을 읽는다)
+        screen_width:
+          type: integer
+          description: 화면 너비 (픽셀)
+    Count:
+      type: object
+      required:
+        - views
+        - visits
+      properties:
+        views:
+          type: integer
+          format: int64
+          description: 페이지뷰
+        visits:
+          type: integer
+          format: int64
+          description: 방문 수
+    Counter:
+      type: object
+      required:
+        - today
+        - total
+      properties:
+        today:
+          $ref: '#/components/schemas/Count'
+        total:
+          $ref: '#/components/schemas/Count'
+    LoginRequest:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string
+          format: password
+    SiteSummary:
+      type: object
+      required:
+        - site_id
+        - name
+        - domain
+        - today_visits
+        - week_visits
+        - total_visits
+      properties:
+        site_id:
+          type: string
+        name:
+          type: string
+        domain:
+          type: string
+        today_visits:
+          type: integer
+          format: int64
+        week_visits:
+          type: integer
+          format: int64
+        total_visits:
+          type: integer
+          format: int64
+    SiteRequest:
+      type: object
+      description: 만들 때는 name, domain, timezone 이 필수이고, 바꿀 때는 보낸 항목만 바뀐다.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        domain:
+          type: string
+          description: 호스트 이름 (예 blog.example.com). 한글 도메인은 punycode 로 보낸다
+        timezone:
+          type: string
+          description: IANA 시간대 이름 (예 Asia/Seoul)
+        retention_days:
+          type: integer
+          minimum: 1
+          maximum: 3650
+          description: 보관 기간(일). 기본 730
+        counter_enabled:
+          type: boolean
+          description: 공개 카운터 사용 여부
+        restrict_domain:
+          type: boolean
+          description: 사이트 도메인에서 온 히트만 센다
+        exclude_localhost:
+          type: boolean
+          description: localhost 에서 온 히트를 세지 않는다
+        excluded_ips:
+          type: array
+          description: 세지 않을 IP 대역 (CIDR, 주소 하나도 가능)
+          items:
+            type: string
+            example: 203.0.113.0/24
+    SiteDetail:
+      type: object
+      required:
+        - site_id
+        - site_code
+        - name
+        - domain
+        - timezone
+        - retention_days
+        - counter_enabled
+        - restrict_domain
+        - exclude_localhost
+        - excluded_ips
+        - created_at
+        - install_snippet
+      properties:
+        site_id:
+          type: string
+          description: 관리·조회 API 의 사이트 식별자
+        site_code:
+          type: string
+          description: 수집과 카운터에 쓰는 사이트 코드
+        name:
+          type: string
+        domain:
+          type: string
+        timezone:
+          type: string
+        retention_days:
+          type: integer
+        counter_enabled:
+          type: boolean
+        restrict_domain:
+          type: boolean
+        exclude_localhost:
+          type: boolean
+        excluded_ips:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        install_snippet:
+          type: string
+          description: 사이트에 붙여 넣을 설치 코드
+    Storage:
+      type: object
+      required:
+        - db_size_bytes
+        - max_size_bytes
+        - writer
+        - last_flush_at
+        - last_replication_at
+        - replication_ok
+        - buffered_hits
+        - dropped_hits
+      properties:
+        db_size_bytes:
+          type: integer
+          format: int64
+        max_size_bytes:
+          type: integer
+          format: int64
+        writer:
+          type: boolean
+          description: 이 인스턴스가 작성 권한을 가졌는지
+        last_flush_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_replication_at:
+          type: string
+          format: date-time
+          nullable: true
+        replication_ok:
+          type: boolean
+        buffered_hits:
+          type: integer
+          description: 메모리에 쌓인 히트 수
+        dropped_hits:
+          type: integer
+          description: 버려진 히트 수
+    TokenRequest:
+      type: object
+      required:
+        - name
+        - site_id
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        site_id:
+          type: string
+    Token:
+      type: object
+      required:
+        - token_id
+        - name
+        - site_id
+        - created_at
+        - revoked_at
+      properties:
+        token_id:
+          type: string
+        name:
+          type: string
+        site_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        token:
+          type: string
+          description: 토큰 원문. 발급 응답에만 있다
+    SiteInfo:
+      type: object
+      required:
+        - site_id
+        - name
+        - domain
+        - timezone
+        - has_data
+        - detail_retention_days
+      properties:
+        site_id:
+          type: string
+        name:
+          type: string
+        domain:
+          type: string
+        timezone:
+          type: string
+        has_data:
+          type: boolean
+          description: 수집한 기록이 있는지
+        detail_retention_days:
+          type: integer
+          description: 상세(시간 단위) 집계를 보관하는 기간(일)
+    SeriesPoint:
+      type: object
+      required:
+        - time
+        - views
+        - visits
+      properties:
+        time:
+          type: string
+          description: 시간 단위는 RFC 3339, 일 단위는 YYYY-MM-DD (사이트 시간대)
+        views:
+          type: integer
+          format: int64
+        visits:
+          type: integer
+          format: int64
+    Summary:
+      type: object
+      required:
+        - from
+        - to
+        - total
+        - unit
+        - series
+      properties:
+        from:
+          type: string
+          description: 조회한 시작 날짜 (YYYY-MM-DD)
+        to:
+          type: string
+          description: 조회한 끝 날짜 (YYYY-MM-DD)
+        total:
+          $ref: '#/components/schemas/Count'
+        unit:
+          type: string
+          enum:
+            - hour
+            - day
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeriesPoint'
+        detail_from:
+          type: string
+          description: 상세 보관 기간 밖의 날짜가 섞여 있으면, 상세 값이 있는 첫 날짜
+    PathRow:
+      type: object
+      required:
+        - path
+        - views
+        - visits
+      properties:
+        path:
+          type: string
+        views:
+          type: integer
+          format: int64
+        visits:
+          type: integer
+          format: int64
+    PathRanking:
+      type: object
+      required:
+        - items
+        - has_more
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PathRow'
+        has_more:
+          type: boolean
+          description: 뒤에 더 있는지
+    ValueRow:
+      type: object
+      required:
+        - value
+        - views
+        - visits
+      properties:
+        value:
+          type: string
+        views:
+          type: integer
+          format: int64
+        visits:
+          type: integer
+          format: int64
+    ValueRanking:
+      type: object
+      required:
+        - total
+        - items
+        - has_more
+      properties:
+        total:
+          $ref: '#/components/schemas/Count'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValueRow'
+        has_more:
+          type: boolean
+        detail_from:
+          type: string
+          description: 상세 보관 기간 밖의 날짜가 섞여 있으면, 상세 값이 있는 첫 날짜
+  parameters:
+    SiteCode:
+      name: site_code
+      in: query
+      required: true
+      description: 사이트 코드
+      schema:
+        type: string
+    SiteId:
+      name: siteId
+      in: path
+      required: true
+      description: 사이트 식별자
+      schema:
+        type: string
+    From:
+      name: from
+      in: query
+      description: 시작 날짜 (YYYY-MM-DD, 사이트 시간대). 생략하면 끝 날짜 포함 최근 7일
+      schema:
+        type: string
+        format: date
+    To:
+      name: to
+      in: query
+      description: 끝 날짜 (YYYY-MM-DD, 사이트 시간대). 생략하면 오늘. 한 번에 최대 3660일
+      schema:
+        type: string
+        format: date
+    PathFilter:
+      name: path
+      in: query
+      description: 특정 경로만 조회. 비우면 사이트 전체
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      description: 한 번에 가져올 개수 (1~100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+    Offset:
+      name: offset
+      in: query
+      description: 건너뛸 개수
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+  responses:
+    Error:
+      description: 오류. 상태에 맞는 코드와 메시지, 요청 ID 를 담는다
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: licnt_session
+      description: 로그인(`/v1/auth/login`)이 발급하는 관리자 세션 쿠키
+    apiToken:
+      type: http
+      scheme: bearer
+      description: 사이트 하나에 발급한 API 토큰. 해당 사이트의 통계 조회만 할 수 있다
+  examples: {}
