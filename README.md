@@ -18,6 +18,8 @@
 
 설치, 배포, 롤백, 복원은 [deploy/README.md](deploy/README.md) 를 봅니다.
 
+HTTP 인터페이스 규격은 [api/licnt.loft.yml](api/licnt.loft.yml) 입니다. OpenAPI 3.0 문서이며 SpecLoft Editor 에서 열 수 있습니다.
+
 ## 개발
 
 `github.com/rcnd-labs/rcnd-common` 은 `go.mod` 의 `require`(태그된 버전)로 참조합니다. `go.work` 와 `replace` 는 쓰지 않으며, `Makefile` 이 `GOWORK=off` 로 상위 `go.work` 를 무시하고 `make check` 가 `go.mod` 의 `replace` 를 막습니다. 의존성은 `GOWORK=off go get` 으로 추가합니다. `rcnd-common` 을 함께 고칠 때만 커밋하지 않는 `go.local.mod`(`replace` 포함)를 두고 `go build -modfile=go.local.mod` 로 빌드합니다.
