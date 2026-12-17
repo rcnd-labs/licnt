@@ -6,7 +6,6 @@
 
 - 결제 계정이 연결된 GCP 프로젝트 (예산 알림 권장)
 - `gcloud`(로그인 `gcloud auth login`), Docker(buildx), Go, Node.js, `openssl`
-- 같은 상위 디렉터리의 `rcnd-common` 과 rcnd 루트의 `go.work` (`../README.md` 의 "개발")
 
 ## 새 환경에 설치
 
@@ -70,7 +69,7 @@ done
 
 ## 배포
 
-`licnt` 와 `rcnd-common` 에 커밋하지 않은 변경이 없어야 합니다.
+`licnt` 에 커밋하지 않은 변경이 없어야 합니다. 빌드 버전에는 `licnt` 의 커밋과 `rcnd-common` 의 모듈 버전(`go.mod`)이 들어갑니다.
 
 ```sh
 source deploy/env.sh

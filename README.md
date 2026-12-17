@@ -20,13 +20,9 @@
 
 ## 개발
 
-`github.com/rcnd-labs/rcnd-common` 은 rcnd 루트의 `go.work` 로 해석합니다. `go.mod` 에 `require` 를 두지 않으며, 다른 의존성은 `GOWORK=off go get` 으로 추가합니다.
+`github.com/rcnd-labs/rcnd-common` 은 `go.mod` 의 `require`(태그된 버전)로 참조합니다. `go.work` 와 `replace` 는 쓰지 않으며, `Makefile` 이 `GOWORK=off` 로 상위 `go.work` 를 무시하고 `make check` 가 `go.mod` 의 `replace` 를 막습니다. 의존성은 `GOWORK=off go get` 으로 추가합니다. `rcnd-common` 을 함께 고칠 때만 커밋하지 않는 `go.local.mod`(`replace` 포함)를 두고 `go build -modfile=go.local.mod` 로 빌드합니다.
 
 ```sh
-# rcnd 루트에서 한 번
-go work use ./licnt
-
-# licnt 에서
 make check    # build, vet, gofmt 검사, test (의존 규칙 포함), 화면 타입 검사와 테스트, count.js 크기 검사 (Node 필요)
 make run      # 로컬 실행 (기본 포트 8080, 복제 없음)
 curl http://localhost:8080/health/check
