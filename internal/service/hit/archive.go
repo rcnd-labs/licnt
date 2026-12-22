@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/rcnd-labs/rcnd-common/logs"
+	"github.com/rcnd-labs/rcnd-go/logs"
 
 	"github.com/rcnd-labs/licnt/internal/repository/store"
 )

@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/rcnd-labs/rcnd-common/clocks"
+	"github.com/rcnd-labs/rcnd-go/clocks"
 
 	"github.com/rcnd-labs/licnt/internal/repository/replica"
 )

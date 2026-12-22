@@ -69,7 +69,7 @@ done
 
 ## 배포
 
-`licnt` 에 커밋하지 않은 변경이 없어야 합니다. 빌드 버전에는 `licnt` 의 커밋과 `rcnd-common` 의 모듈 버전(`go.mod`)이 들어갑니다.
+`licnt` 에 커밋하지 않은 변경이 없어야 합니다. 빌드 버전에는 `licnt` 의 커밋과 `rcnd-go` 의 모듈 버전(`go.mod`)이 들어갑니다.
 
 ```sh
 source deploy/env.sh
