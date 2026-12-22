@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rcnd-labs/rcnd-common/apps"
+	"github.com/rcnd-labs/rcnd-go/apps"
 )
 
 func TestLoadDefaults(t *testing.T) {

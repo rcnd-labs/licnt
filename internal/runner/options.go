@@ -1,7 +1,7 @@
 package runner
 
 import (
-	"github.com/rcnd-labs/rcnd-common/apps"
+	"github.com/rcnd-labs/rcnd-go/apps"
 
 	"github.com/rcnd-labs/licnt/internal/base/config"
 )

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v5"
-	"github.com/rcnd-labs/rcnd-common/clocks"
+	"github.com/rcnd-labs/rcnd-go/clocks"
 
 	"github.com/rcnd-labs/licnt/internal/server/handlers"
 )
@@ -60,7 +60,7 @@ func New(d Deps) http.Handler {
 	health := handlers.NewHealth(d.Health)
 
 	e := echo.New()
-	e.Logger = slog.New(slog.DiscardHandler) // 로그는 rcnd-common 의 logs 로 남긴다
+	e.Logger = slog.New(slog.DiscardHandler) // 로그는 rcnd-go 의 logs 로 남긴다
 	e.HTTPErrorHandler = handlers.HandleError
 	e.Pre(observe(d.Clock)) // 라우팅 전에 실행하므로 없는 경로(404)와 허용하지 않는 메서드(405)도 포함한다
 

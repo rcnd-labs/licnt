@@ -16,7 +16,7 @@ import (
 
 const modulePath = "github.com/rcnd-labs/licnt"
 
-const commonPath = "github.com/rcnd-labs/rcnd-common/"
+const commonPath = "github.com/rcnd-labs/rcnd-go/"
 
 var shared = []string{"internal/base/model"}
 
@@ -153,7 +153,7 @@ func check(root string) ([]string, error) {
 				switch {
 				case names[x.Name] == "time" && sel.Sel.Name == "Now" &&
 					(under(pkg, "internal/server") || under(pkg, "internal/service")):
-					found = append(found, rel+": time.Now 대신 rcnd-common 의 clocks 를 씁니다")
+					found = append(found, rel+": time.Now 대신 rcnd-go 의 clocks 를 씁니다")
 				case names[x.Name] == modulePath+"/internal/repository/store" && sel.Sel.Name == "Store" &&
 					under(pkg, "internal/service"):
 					found = append(found, rel+": store.Store 는 repository 와 runner 만 다룹니다")

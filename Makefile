@@ -1,4 +1,4 @@
-# 상위 go.work 를 무시한다. rcnd-common 은 go.mod 의 require(태그된 버전)로 참조한다.
+# 상위 go.work 를 무시한다. rcnd-go 은 go.mod 의 require(태그된 버전)로 참조한다.
 export GOWORK := off
 
 APP := licnt
@@ -39,7 +39,7 @@ fmt:
 fmt-check:
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "gofmt 필요:"; echo "$$out"; exit 1; fi
 
-# go.mod 에 replace 가 있으면 실패한다. (rcnd-common 을 함께 고칠 때는 커밋하지 않는 go.local.mod 에 둔다)
+# go.mod 에 replace 가 있으면 실패한다. (rcnd-go 을 함께 고칠 때는 커밋하지 않는 go.local.mod 에 둔다)
 no-replace:
 	@if grep -Eq '^[[:space:]]*replace[[:space:]]|^replace[[:space:](]' go.mod; then echo "go.mod 에 replace 가 있다"; exit 1; fi
 

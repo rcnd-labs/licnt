@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v5"
-	"github.com/rcnd-labs/rcnd-common/clocks"
-	"github.com/rcnd-labs/rcnd-common/dss"
+	"github.com/rcnd-labs/rcnd-go/clocks"
+	"github.com/rcnd-labs/rcnd-go/dss"
 
 	"github.com/rcnd-labs/licnt/internal/base/model"
 	"github.com/rcnd-labs/licnt/internal/server/handlers"

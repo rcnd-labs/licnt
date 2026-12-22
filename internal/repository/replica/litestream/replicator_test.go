@@ -14,7 +14,7 @@ import (
 
 	ls "github.com/benbjohnson/litestream"
 	"github.com/benbjohnson/litestream/file"
-	"github.com/rcnd-labs/rcnd-common/clocks"
+	"github.com/rcnd-labs/rcnd-go/clocks"
 	"github.com/superfly/ltx"
 	_ "modernc.org/sqlite"
 )

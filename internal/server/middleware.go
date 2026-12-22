@@ -4,9 +4,9 @@ import (
 	"fmt"
 
 	"github.com/labstack/echo/v5"
-	"github.com/rcnd-labs/rcnd-common/clocks"
-	"github.com/rcnd-labs/rcnd-common/ctxs"
-	"github.com/rcnd-labs/rcnd-common/logs"
+	"github.com/rcnd-labs/rcnd-go/clocks"
+	"github.com/rcnd-labs/rcnd-go/ctxs"
+	"github.com/rcnd-labs/rcnd-go/logs"
 )
 
 // observe 는 모든 요청에 요청 ID 를 붙이고, 패닉을 복구하고, 접근 로그를 남긴다. (IP 주소와 쿼리 문자열은 남기지 않는다)
