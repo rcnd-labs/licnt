@@ -13,10 +13,11 @@ info:
     - 시각은 UTC(RFC 3339)이다. 통계의 일 단위 날짜는 사이트의 시간대 기준이다.
   version: 0.5.0
   license:
-    name: 내부 사용
+    name: MIT
+    url: https://opensource.org/license/mit
 servers:
-  - url: https://licnt-666489685085.us-central1.run.app
-    description: 상용
+  - url: https://<your-licnt-host>
+    description: 배포한 서비스 주소로 바꾼다
   - url: http://localhost:8080
     description: 로컬 (make run)
 tags:

@@ -1,8 +1,11 @@
 # licnt
 
-쿠키를 쓰지 않는 경량 웹 방문 분석 서비스입니다. Cloud Run + SQLite + Litestream 을 대상으로 합니다.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-현재(v0.5 진행 중)는 수집, 집계, 관리·조회 API 와 관리자 화면을 제공합니다.
+쿠키를 쓰지 않는 경량 웹 방문 분석 서비스입니다. Cloud Run + SQLite + Litestream 을 대상으로 합니다.
+(English: a lightweight, cookie-less web visit counter for Cloud Run, backed by SQLite replicated with Litestream. Docs are in Korean.)
+
+수집, 집계, 관리·조회 API 와 관리자 화면을 제공합니다. 개인이 운영하는 프로젝트로, 이미 상용에서 쓰고 있습니다.
 
 - `GET /count.js` : 추적 스크립트입니다. `<script async src="https://<host>/count.js" data-site-code="SITE_CODE"></script>`
 - `GET|POST /count` : 히트를 받아 메모리에 모았다가 DB 에 반영합니다. (GET 은 1x1 GIF, POST 는 204) 봇과 미리 읽기 요청은 세지 않습니다.
@@ -87,3 +90,9 @@ internal/repository/replica          복제 계약, litestream(GCS·파일), noo
 internal/base        설정, 모델, 시계 등 가장 아래 계층
 internal/archtest    의존 규칙 검사
 ```
+
+## 기여와 보안, 라이선스
+
+- 기여 : 버그 제보와 제안은 이슈로 남겨 주세요. 한국어와 영어 모두 괜찮습니다. PR 은 먼저 이슈로 의논해 주세요. 개인 프로젝트라 답이 늦을 수 있습니다.
+- 보안 : 취약점은 공개 이슈로 올리지 말고 [SECURITY.md](SECURITY.md) 의 비공개 신고를 이용해 주세요.
+- 라이선스 : [MIT](LICENSE) 입니다. 의존 라이브러리의 라이선스는 `go.mod` 와 `frontend/package.json` 에 있는 각 패키지를 따릅니다.
