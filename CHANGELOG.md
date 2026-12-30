@@ -1,7 +1,8 @@
 # CHANGELOG
 
-## 0.1.0 (개발 중)
+## 0.5.0 (2026-12-30)
 
+- 첫 공개 버전 0.5.0 : 상용 서비스(2026-12-16 배포)에서 안정화를 마친 상태를 공개한다. `CONTRIBUTING.md` 추가, 실험 코드(`experiments/m1`)는 삭제(이력에는 남음)
 - 공개 준비 : MIT 라이선스(`LICENSE`), `SECURITY.md`, README 의 기여·보안·라이선스 안내를 추가. API 규격의 서버 주소를 자리표시자로 바꿈
 - CI : GitHub Actions 에서 PR 과 `main` 푸시마다 `make check`, `make fix-check` 를 실행한다 (`.github/workflows/ci.yml`)
 - 프로젝트 골격 : 서버 생명주기, `/health/check`, 의존 규칙 검사
